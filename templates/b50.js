@@ -56,8 +56,8 @@ function suggestions(r, limit = 10) {
     picks = [];
   for (const row of r.rows) {
     let best = null;
-    for (const [t, k, name] of RANKS.filter(x => x[0] > row.ach).slice(-2)) {
-      const nr = rawRating(row.c, t, k) + (/^ap/.test(row.fc) ? 1 : 0),
+    for (const [t, name] of RANKS.filter(x => x[0] > row.ach).slice(-2)) {
+      const nr = rawRating(row.c, t) + (/^ap/.test(row.fc) ? 1 : 0),
         gain = nr - (inB50.has(row) ? row.ra : floor[row.isNew]);
       if (gain <= 0) continue;
       const gap = t - row.ach,
@@ -99,11 +99,11 @@ function goalPlan(r, target, cap, maxGap) {
     for (const row of rows) {
       const next = RANKS.filter(x => x[0] > row.ach && x[0] <= cap).pop();
       if (!next || next[0] - row.from > maxGap) continue;
-      const ra = rawRating(row.c, next[0], next[1]) + (/^ap/.test(row.fc) ? 1 : 0),
+      const ra = rawRating(row.c, next[0]) + (/^ap/.test(row.fc) ? 1 : 0),
         gain = ra - (inTop.has(row) ? row.ra : floor[row.isNew]);
       if (gain <= 0) continue;
       const score = gain / Math.max(next[0] - row.ach, 0.05);
-      if (!best || score > best.score) best = { row, t: next[0], name: next[2], ra, gain, score };
+      if (!best || score > best.score) best = { row, t: next[0], name: next[1], ra, gain, score };
     }
     if (!best) break;
     best.row.ach = best.t;
@@ -165,7 +165,7 @@ function bindGoal(el, S) {
 }
 
 function b50RowHTML(r, i) {
-  const rank = rankOf(r.ach)[2];
+  const rank = rankOf(r.ach);
   return `<div class="b50-row mai-chart" role="button" tabindex="0" data-k="${esc(r.title + '|' + r.kind)}" data-d="${r.diff}">
     <span class="b50-no">${i + 1}</span>${coverImg(r.img)}
     <div class="b50-info"><div class="b50-title">${esc(r.title)}</div>
@@ -634,7 +634,7 @@ async function drawB50Image(data, r, S) {
       ctx.fillText(t, x + 12, cy + 20);
     }
     // 下方：定數、達成率、評級、歌名、DX／ST
-    const rank = rankOf(row.ach)[2];
+    const rank = rankOf(row.ach);
     ctx.textAlign = 'left';
     ctx.fillStyle = '#fff';
     ctx.font = font(20, 900);
