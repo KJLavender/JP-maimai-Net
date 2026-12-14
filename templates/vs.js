@@ -83,7 +83,7 @@ function vsRowHTML(x) {
   const r = x.me || x.fr,
     cell = (y, who) =>
       y
-        ? `<span class="vs-${who}">${y.ach.toFixed(4)}%<small> ${rankOf(y.ach)[2]}</small></span>`
+        ? `<span class="vs-${who}">${y.ach.toFixed(4)}%<small> ${rankOf(y.ach)}</small></span>`
         : `<span class="vs-${who} none">沒打過</span>`;
   return `<button class="b50-row mai-chart" data-k="${esc(r.title + '|' + r.kind)}" data-d="${r.diff}">
     ${coverImg(r.img)}
