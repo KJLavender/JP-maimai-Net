@@ -8,18 +8,37 @@ const TYPE_NAMES = ['DX', 'STD', '宴'];
 // 封面存在自己網站的 covers/（scripts/songs.py 下載）；剛上的新歌還沒下載時才用來源網址
 const COVER = 'covers/';
 const COVER_CDN = 'https://dp4p6x0xfi5o9.cloudfront.net/maimai/img/cover-m/';
-// [達成率門檻, 係數, 評級]（與 mai-bot 相同）
+// [達成率門檻, 評級]：顯示用的評級，也是推分建議一階一階往上推的階梯
 const RANKS = [
-  [100.5, 22.4, 'SSS+'],
-  [100, 21.6, 'SSS'],
-  [99.5, 21.1, 'SS+'],
-  [99, 20.8, 'SS'],
-  [98, 20.3, 'S+'],
-  [97, 20, 'S'],
-  [94, 16.8, 'AAA'],
-  [90, 15.2, 'AA'],
-  [80, 13.6, 'A'],
-  [0, 12, 'B'],
+  [100.5, 'SSS+'],
+  [100, 'SSS'],
+  [99.5, 'SS+'],
+  [99, 'SS'],
+  [98, 'S+'],
+  [97, 'S'],
+  [94, 'AAA'],
+  [90, 'AA'],
+  [80, 'A'],
+  [0, 'B'],
+];
+// [達成率下限, 係數]：算 Rating 用的官方係數，比評級細——差 0.0001% 到下一個評級的成績有自己的係數。
+// 79.9999% 以下不算（係數 0），這種成績不會進 B50。
+const COEFS = [
+  [100.5, 22.4],
+  [100.4999, 22.2],
+  [100, 21.6],
+  [99.9999, 21.4],
+  [99.5, 21.1],
+  [99, 20.8],
+  [98.9999, 20.6],
+  [98, 20.3],
+  [97, 20],
+  [96.9999, 17.6],
+  [94, 16.8],
+  [90, 15.2],
+  [80, 13.6],
+  [79.9999, 12.8],
+  [0, 0],
 ];
 const FC_LABEL = { fc: 'FC', fcp: 'FC+', ap: 'AP', app: 'AP+' };
 const LEVELS = [
@@ -30,14 +49,17 @@ const LEVELS = [
 const PAGE = 60;
 const mai = { songs: null, loading: null, tab: null, f: null, shown: PAGE };
 
-const rankOf = ach => RANKS.find(r => ach >= r[0]);
+// 達成率 → 評級名稱（只用來顯示，係數看 COEFS）
+const rankOf = ach => RANKS.find(r => ach >= r[0])[1];
+const coefOf = ach => COEFS.find(r => ach >= r[0])[1];
 // 用整數算，避免 13.7 × 22.4 這類浮點誤差少 1 分（與 mai-bot 的 chart_rating 相同）
-const rawRating = (c, ach, k) =>
+const rawRating = (c, ach) =>
   Math.floor(
-    (Math.round(c * 10) * Math.round(Math.min(ach, 100.5) * 10000) * Math.round(k * 10)) / 1e8,
+    (Math.round(c * 10) * Math.round(Math.min(ach, 100.5) * 10000) * Math.round(coefOf(ach) * 10)) /
+      1e8,
   );
 // ALL PERFECT 以上每首 +1
-const chartRating = (c, ach, fc) => rawRating(c, ach, rankOf(ach)[1]) + (/^ap/.test(fc) ? 1 : 0);
+const chartRating = (c, ach, fc) => rawRating(c, ach) + (/^ap/.test(fc) ? 1 : 0);
 // 「13+」「13+?」→ 13.6；宴的「*」沒有等級 → NaN
 const levelValue = l => parseInt(l, 10) + (l.includes('+') ? 0.6 : 0);
 // 和 mai-bot 相同的羅馬拼音正規化：shoukai／shokai／syoukai 都算同一個
@@ -203,10 +225,10 @@ function openChart(t) {
     mine = myScore(t.title, t.kind, diff),
     now = mine ? chartRating(c, mine[3], mine[4]) : 0;
   const rows = RANKS.slice(0, 7)
-    .map(([th, k, name]) => {
-      const r = rawRating(c, th, k),
+    .map(([th, name]) => {
+      const r = rawRating(c, th),
         up = mine && th > mine[3] && r > now ? ` <small class="mai-up">+${r - now}</small>` : '';
-      return `<tr${mine && rankOf(mine[3])[2] === name ? ' class="on"' : ''}><td>${name}</td><td>${th.toFixed(1)}%</td><td><b>${r}</b>${up}</td></tr>`;
+      return `<tr${mine && rankOf(mine[3]) === name ? ' class="on"' : ''}><td>${name}</td><td>${th.toFixed(1)}%</td><td><b>${r}</b>${up}</td></tr>`;
     })
     .join('');
   const sh = t.sh,
@@ -222,7 +244,7 @@ function openChart(t) {
     ${sh ? notesHTML(sh.notes) : ''}
     ${
       mine
-        ? `<p class="mai-mine">你的成績 <b>${mine[3].toFixed(4)}%</b>（${rankOf(mine[3])[2]}${mine[4] ? ' · ' + (FC_LABEL[mine[4]] || '') : ''}）→ 單曲 Rating <b>${now}</b></p>`
+        ? `<p class="mai-mine">你的成績 <b>${mine[3].toFixed(4)}%</b>（${rankOf(mine[3])}${mine[4] ? ' · ' + (FC_LABEL[mine[4]] || '') : ''}）→ 單曲 Rating <b>${now}</b></p>`
         : ''
     }
     <table class="mai-rt"><tr><th>評級</th><th>達成率</th><th>Rating</th></tr>${rows}</table>

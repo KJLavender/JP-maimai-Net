@@ -720,8 +720,9 @@ export const getDocs = async q => {
     plays = [(old_s[0], 100.6, "ap"), (old_s[1], 99.2, ""), (new_s, 100.1, "fc")]
 
     def ra(c, a, fc):   # 與 mai-bot chart_rating 相同的整數算法
-        k = next(k for t, k in [(100.5, 22.4), (100, 21.6), (99.5, 21.1), (99, 20.8), (98, 20.3), (97, 20),
-                                (94, 16.8), (90, 15.2), (80, 13.6), (0, 12)] if a >= t)
+        k = next(k for t, k in [(100.5, 22.4), (100.4999, 22.2), (100, 21.6), (99.9999, 21.4), (99.5, 21.1),
+                                (99, 20.8), (98.9999, 20.6), (98, 20.3), (97, 20), (96.9999, 17.6), (94, 16.8),
+                                (90, 15.2), (80, 13.6), (79.9999, 12.8), (0, 0)] if a >= t)
         return (round(c * 10) * round(min(a, 100.5) * 10000) * round(k * 10)) // 10**8 \
             + (1 if fc.startswith("ap") else 0)
     want = sum(ra(s[4][3], a, fc) for s, a, fc in plays)
@@ -775,6 +776,13 @@ export const getDocs = async q => {
     check("B50：新曲、舊曲分開算（新曲以官網版本頁為準）", page.locator("#b50 .b50-row").count() == 3
           and "1 首" in page.locator(".b50-h").first.inner_text())
     check("B50：Rating 算法正確（含 AP +1）", total == str(want), f"{total} vs {want}")
+    # 官方係數表：差 0.0001% 到下一個評級有自己的係數；79.9999% 以下當 0（定數 14.0 手算的值）
+    edge = {100.5: 315, 100.4999: 312, 100: 302, 99.9999: 299, 98.9999: 285, 97: 271,
+            96.9999: 239, 80: 152, 79.9999: 143, 79.9998: 0}
+    got = page.evaluate("xs=>xs.map(a=>chartRating(14,a,''))", list(edge))
+    check("B50：x.x999% 的成績用官方的獨立係數", got == list(edge.values()), str(got))
+    check("B50：評級和係數分開（100.4999% 仍是 SSS）",
+          page.evaluate("()=>[rankOf(100.4999),rankOf(96.9999),rankOf(79.9999)]") == ["SSS", "AAA", "B"])
     page.reload(wait_until="networkidle")
     page.wait_for_selector("#b50 .b50-total")
     check("B50：重新整理後成績還在", page.locator("#b50 .b50-total b").inner_text() == str(want))
@@ -1024,7 +1032,7 @@ export const getDocs = async q => {
     n_goal = page.locator("#b50 .b50-row").count()
     # 照建議推完，重算 B50 真的有到目標
     real = page.evaluate("""t=>{const S=mai.songs,d=JSON.parse(localStorage.getItem('maimai:mai')),g=mai.goal,
-      p=goalPlan(computeB50(d,S),t,g.cap,g.gap),th=Object.fromEntries(RANKS.map(r=>[r[2],r[0]]));
+      p=goalPlan(computeB50(d,S),t,g.cap,g.gap),th=Object.fromEntries(RANKS.map(r=>[r[1],r[0]]));
       for(const x of p.steps){const s=d.scores.find(y=>y[0]===x.row.title&&y[1]===x.row.kind&&y[2]===x.row.diff);s[3]=th[x.name]}
       return [p.total,computeB50(d,S).total,p.steps.map(x=>x.gap)]}""", total0 + 150)
     m = re.search(r"推這 (\d+) 首", msg)
