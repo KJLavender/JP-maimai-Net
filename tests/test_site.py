@@ -2,7 +2,7 @@
 用法: python tests/test_site.py [url]       （預設 http://localhost:8765/index.html）
 環境變數: BROWSER_CHANNEL（預設 chrome；設成空字串用 Playwright 內建 Chromium）
           SCREENSHOT_DIR（手機截圖輸出位置，預設 tests/out）"""
-import json, os, sys, re, html
+import base64, json, os, sys, re, html
 from collections import Counter
 from urllib.parse import urlparse, unquote
 from playwright.sync_api import sync_playwright
@@ -793,6 +793,13 @@ export const getDocs = async q => {
     pic = page.evaluate("()=>{const i=document.querySelector('#b50img-pic');return [i.src.slice(0,22),i.naturalWidth]}")
     check("B50：匯出圖片（PNG、有下載按鈕）", pic == ["data:image/png;base64,", 2400]
           and page.locator("#b50img-dl").get_attribute("download").endswith(".png"), str(pic))
+    plates = page.evaluate("""async()=>{const r=[0,999,1000,3999,4000,7000,10000,12000,13999,14000,14500,15188].map(ratingPlate);
+      const ok=await Promise.all([...new Set(r)].map(u=>fetch(u).then(x=>x.ok&&x.headers.get('content-type').startsWith('image/'))));
+      return [r.map(u=>u.match(/rating_base_(\\w+)/)[1]).join(','), ok.every(Boolean)]}""")
+    check("B50：Rating 框依分數換官方底圖，圖檔都抓得到",
+          plates == ["normal,normal,blue,green,orange,red,purple,bronze,silver,gold,platinum,rainbow", True], str(plates))
+    with open(os.path.join(SHOTS, "b50-image.png"), "wb") as f:
+        f.write(base64.b64decode(page.locator("#b50img-pic").get_attribute("src").split(",", 1)[1]))
     page.locator("#b50img .dlg-x").click()
 
     # ---------- 🎵 maimai 工具（按鈕） ----------

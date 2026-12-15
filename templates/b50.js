@@ -483,6 +483,22 @@ const RANK_COLOR = {
   'S+': '#ff8a65',
   S: '#ff8a65',
 };
+// Rating → 官方框底圖（img/rating_base_*.png，抓自 maimaidx-eng.com）
+const RATING_PLATES = [
+  [15000, 'rainbow'],
+  [14500, 'platinum'],
+  [14000, 'gold'],
+  [13000, 'silver'],
+  [12000, 'bronze'],
+  [10000, 'purple'],
+  [7000, 'red'],
+  [4000, 'orange'],
+  [2000, 'green'],
+  [1000, 'blue'],
+  [0, 'normal'],
+];
+const ratingPlate = ra =>
+  `img/rating_base_${RATING_PLATES.find(([min]) => ra >= min)?.[1] || 'normal'}.png`;
 const loadImg = src =>
   new Promise(res => {
     const i = new Image();
@@ -514,7 +530,7 @@ async function drawB50Image(data, r, S) {
     CW = (W - PAD * 2 - GAP * (COLS - 1)) / COLS,
     CH = Math.round(CW * 0.72),
     VER = 22,
-    HEAD = 170,
+    HEAD = 104,
     SEC = 52;
   const nNew = Math.ceil(r.b15.length / COLS),
     nOld = Math.ceil(r.b35.length / COLS),
@@ -525,7 +541,8 @@ async function drawB50Image(data, r, S) {
   cv.width = W * k;
   cv.height = H * k;
   ctx.scale(k, k);
-  const imgs = new Map();
+  const imgs = new Map(),
+    plateImg = await loadImg(ratingPlate(data.rating || r.total));
   await Promise.all(
     [...new Set([...r.b15, ...r.b35].map(x => x.img).filter(Boolean))].map(async n =>
       imgs.set(n, await loadImg(COVER + n)),
@@ -547,40 +564,31 @@ async function drawB50Image(data, r, S) {
   ctx.fillStyle = '#1c1b2b';
   ctx.font = font(44, 800);
   ctx.fillText(fitText(ctx, data.name, W - PAD * 2 - 300), PAD, PAD + 72);
-  const px = W - PAD - 260,
-    py = PAD + 8;
-  const plate = ctx.createLinearGradient(px, py, px + 260, py + 84);
-  ['#ff6fb5', '#ffd23f', '#5fe3a1', '#5fb8ff', '#b07cff'].forEach((c, i) =>
-    plate.addColorStop(i / 4, c),
-  );
-  roundRect(ctx, px, py, 260, 84, 14);
-  ctx.fillStyle = plate;
-  ctx.fill();
-  roundRect(ctx, px + 8, py + 8, 244, 68, 10);
-  ctx.fillStyle = '#2a1f3d';
-  ctx.fill();
-  ctx.fillStyle = '#ffe680';
-  ctx.font = font(48, 900);
+  // 官方 Rating 框：底圖 296×86，右邊 5 格數字槽（槽中心 x 如下、y≈42），數字靠右填
+  const px = W - PAD - 296,
+    py = PAD + 4;
+  if (plateImg) ctx.drawImage(plateImg, px, py, 296, 86);
+  else {
+    roundRect(ctx, px + 120, py + 15, 164, 54, 8);
+    ctx.fillStyle = '#2a2a2a';
+    ctx.fill();
+  }
+  ctx.font = font(38, 900);
   ctx.textAlign = 'center';
-  ctx.fillText(String(rating), px + 130, py + 60);
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff';
+  ctx.shadowColor = 'rgba(0,0,0,.6)';
+  ctx.shadowBlur = 3;
+  String(rating)
+    .slice(-5)
+    .padStart(5, ' ')
+    .split('')
+    .forEach((d, i) => d !== ' ' && ctx.fillText(d, px + [140, 171, 202, 233, 264][i], py + 44));
+  ctx.shadowBlur = 0;
+  ctx.shadowColor = 'transparent';
   ctx.textAlign = 'left';
-  // 統計列
+  ctx.textBaseline = 'alphabetic';
   const avg = a => (a.length ? a.reduce((t, x) => t + x.ra, 0) / a.length : 0);
-  const stats = [
-    ['B50 合計', String(r.total)],
-    ['新曲 B15', String(r.new15)],
-    ['舊曲 B35', String(r.old35)],
-    ['來源', data.src === 'friend' ? '好友代碼代抓' : '書籤工具'],
-  ];
-  stats.forEach(([l, v], i) => {
-    const x = PAD + i * 200;
-    ctx.fillStyle = '#7a7690';
-    ctx.font = font(14, 500);
-    ctx.fillText(l, x, PAD + 118);
-    ctx.fillStyle = '#1c1b2b';
-    ctx.font = font(24, 800);
-    ctx.fillText(v, x, PAD + 148);
-  });
   let y = PAD + HEAD;
   const section = (title, rows) => {
     const a = avg(rows);
