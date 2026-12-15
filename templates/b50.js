@@ -1,19 +1,26 @@
 /* 🏅 B50：成績配上 songs.json 的定數算 Rating（舊曲 B35＋新曲 B15），加上 📈 推分建議、📉 Rating 紀錄。
    成績存在這個瀏覽器（localStorage 'maimai:mai'）；登入時另存一份到帳號（account.js）。
-   成績格式：{v:1, at, name, rating, scores:[[歌名, 'dx'|'std', 難度0-4, 達成率, fc, fs]], new:[歌名|種類]|null, hist:[[at, rating]]}
+   成績格式：{v:1, at, name, rating, reg:'jp'|'intl'（沒有＝國際版）, scores:[[歌名, 'dx'|'std', 難度0-4, 達成率, fc, fs]], new:[歌名|種類]|null, hist:[[at, rating]]}
    這個檔案只定義函式，在 mai.js 之後、app.js 之前載入。 */
 
 // 書籤工具把成績放在網址 #mai=…；app.js 一載入就會改寫網址，所以先在這裡記下來
 const MAI_IMPORT = new URLSearchParams(location.hash.slice(1)).get('mai');
 
+// 成績是哪一版的（日版 maimaidx.jp／國際版 maimaidx-eng.com）：定數、版本、新曲枠都跟著換
+const isJp = data => data.reg === 'jp';
+const regName = data => (isJp(data) ? '日版' : '國際版');
+const newVersOf = (data, S) => (isJp(data) ? S.newJp : S.new);
+
 function computeB50(data, S) {
-  const fresh = data.new ? new Set(data.new) : null,
-    newVer = new Set(S.new),
+  const jp = isJp(data),
+    fresh = data.new ? new Set(data.new) : null,
+    newVer = new Set(newVersOf(data, S)),
     rows = [],
     unknown = [];
   for (const [title, kind, diff, ach, fc, fs] of data.scores) {
     const s = S.idx.get(title + '|' + kind),
-      c = s && s[4][diff];
+      c = s && s[jp ? 7 : 4][diff],
+      ver = s && s[jp ? 9 : 2];
     if (c == null) {
       unknown.push(title);
       continue;
@@ -27,9 +34,10 @@ function computeB50(data, S) {
       fc,
       fs,
       c,
-      est: !!(s[5] & (1 << diff)),
+      est: !!(s[jp ? 8 : 5] & (1 << diff)),
       img: s[3],
-      isNew: fresh ? fresh.has(title + '|' + kind) : newVer.has(s[2]),
+      ver,
+      isNew: fresh ? fresh.has(title + '|' + kind) : newVer.has(ver),
       ra: chartRating(c, ach, fc),
     });
   }
@@ -232,7 +240,7 @@ function guideHTML(open) {
     <ol>
       <li><b>電腦（Chrome）</b>：把這個按鈕拖到書籤列 → <a class="btn small b50-bm" href="${esc(bookmarkletCode())}">🎵 音GO 更新成績</a><br>
         <b>手機</b>：按 <button class="btn ghost small" id="b50-copy">📋 複製書籤程式碼</button>，隨便新增一個書籤，名稱改「音GO」、網址整個換成剛剛複製的程式碼。</li>
-      <li>打開 <a href="https://maimaidx-eng.com/maimai-mobile/" target="_blank" rel="noopener">maimai DX NET</a> 並登入。</li>
+      <li>打開 maimai DX NET 並登入：<a href="https://maimaidx-eng.com/maimai-mobile/" target="_blank" rel="noopener">國際版</a>／<a href="https://maimaidx.jp/maimai-mobile/" target="_blank" rel="noopener">日版</a>（日版要有スタンダードコース才看得到成績）。</li>
       <li>在 maimai DX NET 的頁面上點這個書籤（手機在網址列打「音GO」再點書籤），讀完會自動回到這裡。</li>
     </ol>
     <p class="cq-hint">只會讀你自己的成績；帳號密碼只在官網輸入，不會經過音GO。成績存在這個瀏覽器，登入音GO 後會同步到你的帳號。</p>
@@ -441,7 +449,7 @@ function renderB50(el, S) {
       <h3 class="b50-h">舊曲 B35 <small>${r.b35.length} 首</small></h3>${r.b35.map(b50RowHTML).join('')}`;
   el.innerHTML = `
     <div class="b50-head">
-      <div><div class="b50-name">${esc(data.name)}</div><small>官網 Rating ${data.rating || '—'} · 更新於 ${esc(when)}</small></div>
+      <div><div class="b50-name">${esc(data.name)}</div><small>${regName(data)} · 官網 Rating ${data.rating || '—'} · 更新於 ${esc(when)}</small></div>
       <div class="b50-total"><b>${r.total}</b><small>舊曲 ${r.old35} ＋ 新曲 ${r.new15}</small></div>
     </div>
     ${acct.user ? friendHTML() : ''}
@@ -483,7 +491,7 @@ const RANK_COLOR = {
   'S+': '#ff8a65',
   S: '#ff8a65',
 };
-// Rating → 官方框底圖（img/rating_base_*.png，抓自 maimaidx-eng.com）
+// Rating → 官方框底圖（img/rating_base_*.png，抓自 maimaidx-eng.com；日版用同一套）
 const RATING_PLATES = [
   [15000, 'rainbow'],
   [14500, 'platinum'],
@@ -557,10 +565,10 @@ async function drawB50Image(data, r, S) {
   // 標頭：名字、日期、Rating 牌
   const rating = data.rating || r.total,
     when = new Date(data.at).toLocaleString('zh-TW', { hour12: false }),
-    vers = S.new.join(' ／ ');
+    vers = newVersOf(data, S).join(' ／ ');
   ctx.fillStyle = '#7a7690';
   ctx.font = font(16, 500);
-  ctx.fillText(`${when} · 國際版 · 新曲 ${vers}`, PAD, PAD + 18);
+  ctx.fillText(`${when} · ${regName(data)} · 新曲 ${vers}`, PAD, PAD + 18);
   ctx.fillStyle = '#1c1b2b';
   ctx.font = font(44, 800);
   ctx.fillText(fitText(ctx, data.name, W - PAD * 2 - 300), PAD, PAD + 72);
@@ -667,14 +675,14 @@ async function drawB50Image(data, r, S) {
     roundRect(ctx, x + 1.5, cy + 1.5, CW - 3, CH - 3, 9);
     ctx.stroke();
     if (showVer) {
-      const v = S.vers.find(z => z[0] === row.s[2]);
+      const v = S.vers.find(z => z[0] === row.ver);
       ctx.fillStyle = '#ffd6ec';
       roundRect(ctx, x, cy + CH + 3, CW, VER - 5, 6);
       ctx.fill();
       ctx.fillStyle = '#c2185b';
       ctx.font = font(12, 800);
       ctx.textAlign = 'center';
-      ctx.fillText(v ? v[0] : row.s[2], x + CW / 2, cy + CH + 15);
+      ctx.fillText(v ? v[0] : row.ver, x + CW / 2, cy + CH + 15);
       ctx.textAlign = 'left';
     }
   };

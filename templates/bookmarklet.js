@@ -1,9 +1,12 @@
-/* 🎵 音GO 書籤工具：在 maimai DX NET（國際版）登入後執行，讀「你自己的」成績，帶回音GO 算 B50。
+/* 🎵 音GO 書籤工具：在 maimai DX NET（國際版 maimaidx-eng.com 或日版 maimaidx.jp）登入後執行，讀「你自己的」成績，帶回音GO 算 B50。
    - 只讀你自己登入後看得到的頁面；帳號密碼只在官網輸入，不經過音GO
    - 成績壓縮後放在網址的 # 後面帶回音GO，# 後面的內容不會送到任何伺服器 */
 (function () {
   const SITE = window.OTOGO_SITE || new URL(document.currentScript.src).origin;
-  const BASE = 'https://maimaidx-eng.com/maimai-mobile/';
+  // 國際版、日版的頁面結構一樣，只差網域
+  const HOSTS = { 'maimaidx-eng.com': 'intl', 'maimaidx.jp': 'jp' };
+  const reg = HOSTS[location.hostname];
+  const BASE = location.origin + '/maimai-mobile/';
   const DIFFS = ['BASIC', 'ADVANCED', 'EXPERT', 'MASTER', 'Re:MASTER'];
 
   const box = document.createElement('div');
@@ -39,8 +42,10 @@
   }
 
   (async () => {
-    if (location.hostname !== 'maimaidx-eng.com')
-      throw new Error('請先打開 maimai DX NET（maimaidx-eng.com）並登入，再按這個書籤');
+    if (!reg)
+      throw new Error(
+        '請先打開 maimai DX NET（國際版 maimaidx-eng.com 或日版 maimaidx.jp）並登入，再按這個書籤',
+      );
     say('確認登入狀態…');
     const home = await get('home/');
     const name = (home.querySelector('.name_block') || {}).textContent;
@@ -63,7 +68,12 @@
         scores.push([title, kind, diff, parseFloat(ach), fc, fs]);
       });
     }
-    if (!scores.length) throw new Error('沒有讀到任何成績');
+    if (!scores.length)
+      throw new Error(
+        reg === 'jp'
+          ? '沒有讀到任何成績（日版要有スタンダードコース才看得到成績）'
+          : '沒有讀到任何成績',
+      );
 
     // 新曲枠以官網「版本」頁最新兩個版本為準；讀不到就交給音GO 用資料集判斷
     let fresh = null;
@@ -87,7 +97,7 @@
     }
 
     say(`讀到 ${scores.length} 個譜面，正在打開音GO…`);
-    const payload = { v: 1, at: Date.now(), name: name.trim(), rating, scores, new: fresh };
+    const payload = { v: 1, at: Date.now(), name: name.trim(), rating, reg, scores, new: fresh };
     location.href = `${SITE}/#view=b50&mai=${await gzip64(JSON.stringify(payload))}`;
   })().catch(e => {
     say(e.message);

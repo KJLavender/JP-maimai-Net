@@ -802,6 +802,39 @@ export const getDocs = async q => {
         f.write(base64.b64decode(page.locator("#b50img-pic").get_attribute("src").split(",", 1)[1]))
     page.locator("#b50img .dlg-x").click()
 
+    # ---------- 🗾 日版 maimaidx.jp：同一個書籤，改用日版定數、日版新曲 ----------
+    def jp_const(title, kind):
+        s = next(x for x in songs["songs"] if x[0] == title)
+        return next(sh[3] for sh in s[10] if sh[0] == (0 if kind == "dx" else 1) and sh[1] == 3)
+    want_jp = sum(ra(jp_const(s[0], s[1]), a, fc) for s, a, fc in plays)
+    jctx = b.new_context(viewport={"width": 1100, "height": 900})
+    jctx.route("https://maimaidx.jp/**", fake_mai)
+    jp = jctx.new_page()
+    jp.goto("https://maimaidx.jp/maimai-mobile/home/")
+    jp.evaluate("s=>{window.OTOGO_SITE=s}", site)
+    jp.once("dialog", lambda d: d.accept())
+    with jp.expect_navigation(url=lambda u: u.startswith(site)):
+        jp.add_script_tag(content=bm_src)
+    jp.wait_for_selector("#b50 .b50-total")
+    total_jp = jp.locator("#b50 .b50-total b").inner_text()
+    check("日版 B50：maimaidx.jp 也能用書籤工具，用日版定數算",
+          jp.evaluate("()=>JSON.parse(localStorage.getItem('maimai:mai')).reg") == "jp"
+          and "日版" in jp.locator("#b50 .b50-head small").first.inner_text() and total_jp == str(want_jp),
+          f"{total_jp} vs {want_jp}")
+    diff_k = jp.evaluate("""()=>{for(const [k,s] of mai.songs.idx) if(s[4][3]!=null&&s[7][3]!=null&&s[4][3]!==s[7][3])
+      return [k,s[4][3],s[7][3]]; return null}""")
+    if diff_k:
+        got = jp.evaluate("""([k])=>{const [t,kind]=k.split('|'),sc=[[t,kind,3,100.5,'','']],S=mai.songs;
+          return [computeB50({scores:sc,new:null},S).total,computeB50({reg:'jp',scores:sc,new:null},S).total]}""", diff_k)
+        check("日版 B50：同一個譜面國際版、日版定數不同時各用各的",
+              got == [ra(diff_k[1], 100.5, ""), ra(diff_k[2], 100.5, "")], f"{diff_k} → {got}")
+    check("日版 B50：新曲枠用日版最新兩個版本",
+          jp.evaluate("()=>mai.songs.newJp.length") == 2, str(jp.evaluate("()=>mai.songs.newJp")))
+    jp.locator("#b50-img").click()
+    jp.wait_for_selector("#b50img-pic", timeout=15000)
+    check("日版 B50：匯出圖片", jp.evaluate("()=>document.querySelector('#b50img-pic').naturalWidth") == 2400)
+    jctx.close()
+
     # ---------- 🎵 maimai 工具（按鈕） ----------
     page.locator(".mai-modes .chip", has_text="推分建議").click()
     up = page.locator("#b50 .b50-row")
