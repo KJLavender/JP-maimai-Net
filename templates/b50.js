@@ -491,6 +491,9 @@ const RANK_COLOR = {
   'S+': '#ff8a65',
   S: '#ff8a65',
 };
+// 新曲版本標籤的 [底色, 字色]；沒列到的版本用預設粉紅
+const VER_COLOR = { MAGiCAL: ['#c8f0d4', '#0b7a43'] };
+const VER_COLOR_DEFAULT = ['#ffd6ec', '#c2185b'];
 // Rating → 官方框底圖（img/rating_base_*.png，抓自 maimaidx-eng.com；日版用同一套）
 const RATING_PLATES = [
   [15000, 'rainbow'],
@@ -676,10 +679,11 @@ async function drawB50Image(data, r, S) {
     ctx.stroke();
     if (showVer) {
       const v = S.vers.find(z => z[0] === row.ver);
-      ctx.fillStyle = '#ffd6ec';
+      const [verBg, verFg] = VER_COLOR[row.ver] || VER_COLOR_DEFAULT;
+      ctx.fillStyle = verBg;
       roundRect(ctx, x, cy + CH + 3, CW, VER - 5, 6);
       ctx.fill();
-      ctx.fillStyle = '#c2185b';
+      ctx.fillStyle = verFg;
       ctx.font = font(12, 800);
       ctx.textAlign = 'center';
       ctx.fillText(v ? v[0] : row.ver, x + CW / 2, cy + CH + 15);
