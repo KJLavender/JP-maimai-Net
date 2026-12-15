@@ -155,7 +155,9 @@ function loadSongs() {
           return s;
         });
         // 日版新曲枠＝日版有的譜面裡最新的兩個版本（國際版的在 d.new，由 songs.py 算）
-        const jpVers = new Set(sheets.filter(sh => sh.reg & 1 && sh.t !== 2).map(sh => sh.v[0].ver));
+        const jpVers = new Set(
+          sheets.filter(sh => sh.reg & 1 && sh.t !== 2).map(sh => sh.v[0].ver),
+        );
         const newJp = [...jpVers]
           .filter(i => i >= 0)
           .sort((a, b) => a - b)
