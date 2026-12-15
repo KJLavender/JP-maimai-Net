@@ -168,6 +168,8 @@ if os.path.exists(SONGS):
 COVERS = os.path.join(paths.DATA, "covers")      # 封面存在自己這邊，來源關了也還在
 if os.path.isdir(COVERS):
     shutil.copytree(COVERS, os.path.join(paths.SITE, "covers"), dirs_exist_ok=True)
+# 官方 Rating 框底圖（maimaidx-eng.com 的 rating_base_*.png），B50 圖片用
+shutil.copytree(os.path.join(paths.TEMPLATES, "img"), os.path.join(paths.SITE, "img"), dirs_exist_ok=True)
 
 # Service Worker 快取名稱 = 網站內容的雜湊：任何檔案改了就換新快取，不用再手動改版本號
 digest = hashlib.sha256("".join([html_out] + [read_template(n) for n in STATIC]).encode()).hexdigest()[:10]

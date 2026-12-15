@@ -123,16 +123,21 @@ function loadSongs() {
           s._s = foldCJK(
             [s.title, s.artist, ...s.sheets.map(sh => d.des[sh.des] || '')].join(' ').toLowerCase(),
           );
-          // B50 用的舊格式：[歌名, 'dx'|'std', 版本, 封面, [5 難度定數], 估計遮罩, 羅馬拼音]
+          // B50 用的舊格式：[歌名, 'dx'|'std', 版本, 封面, [5 難度定數], 估計遮罩, 羅馬拼音,
+          //                  日版 [5 難度定數], 日版估計遮罩, 日版版本]（前面 3～6 是國際版）
           for (const t of [0, 1]) {
             const own = s.sheets.filter(sh => sh.t === t && typeof sh.d === 'number');
             const k = s.title + '|' + ['dx', 'std'][t];
             if (!own.length || idx.has(k)) continue;
-            const consts = [null, null, null, null, null];
-            let est = 0;
+            const consts = [null, null, null, null, null],
+              constsJp = [null, null, null, null, null];
+            let est = 0,
+              estJp = 0;
             for (const sh of own) {
               consts[sh.d] = sh.v[1].c;
               est |= sh.v[1].est << sh.d;
+              constsJp[sh.d] = sh.v[0].c;
+              estJp |= sh.v[0].est << sh.d;
             }
             idx.set(k, [
               s.title,
@@ -142,11 +147,23 @@ function loadSongs() {
               consts,
               est,
               s.ro,
+              constsJp,
+              estJp,
+              d.vers[own[0].v[0].ver][0],
             ]);
           }
           return s;
         });
-        return (mai.songs = { ...d, songs, sheets, idx });
+        // 日版新曲枠＝日版有的譜面裡最新的兩個版本（國際版的在 d.new，由 songs.py 算）
+        const jpVers = new Set(
+          sheets.filter(sh => sh.reg & 1 && sh.t !== 2).map(sh => sh.v[0].ver),
+        );
+        const newJp = [...jpVers]
+          .filter(i => i >= 0)
+          .sort((a, b) => a - b)
+          .slice(-2)
+          .map(i => d.vers[i][0]);
+        return (mai.songs = { ...d, newJp, songs, sheets, idx });
       })
       .catch(e => {
         mai.loading = null;
@@ -193,17 +210,19 @@ function onRow(b, fn) {
 function bindCharts(el) {
   el.querySelectorAll('.mai-chart').forEach(b =>
     onRow(b, () => {
+      // B50 的譜面：跟著自己成績的版本（日版成績用日版定數）
       const s = mai.songs.idx.get(b.dataset.k),
-        diff = +b.dataset.d;
+        diff = +b.dataset.d,
+        jp = (LS.get('mai', null) || {}).reg === 'jp';
       openChart({
         s: mai.songs.songs.find(x => x.title === s[0]),
         title: s[0],
         kind: s[1],
-        ver: s[2],
+        ver: s[jp ? 9 : 2],
         img: s[3],
         diff,
-        c: s[4][diff],
-        est: s[5] & (1 << diff),
+        c: s[jp ? 7 : 4][diff],
+        est: s[jp ? 8 : 5] & (1 << diff),
       });
     }),
   );
