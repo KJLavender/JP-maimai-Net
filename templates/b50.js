@@ -491,6 +491,9 @@ const RANK_COLOR = {
   'S+': '#ff8a65',
   S: '#ff8a65',
 };
+// FC／AP 標示的 [底色, 字色, 框色]；照機台 FULL COMBO（綠）／ALL PERFECT（紅底金字）籌碼的配色
+const FC_COLOR = ['#12792f', '#e9ffd0', '#a4e22e'];
+const AP_COLOR = ['#b3202c', '#ffe27a', '#f0b63c'];
 // 新曲版本標籤的 [底色, 字色]；沒列到的版本用預設粉紅
 const VER_COLOR = { MAGiCAL: ['#c8f0d4', '#0b7a43'] };
 const VER_COLOR_DEFAULT = ['#ffd6ec', '#c2185b'];
@@ -645,11 +648,15 @@ async function drawB50Image(data, r, S) {
     if (row.fc) {
       ctx.font = font(12, 900);
       const t = FC_LABEL[row.fc] || '',
-        tw = ctx.measureText(t).width + 12;
-      ctx.fillStyle = /^ap/.test(row.fc) ? '#ffd23f' : '#3fdd90';
+        tw = ctx.measureText(t).width + 12,
+        [fcBg, fcFg, fcLine] = /^ap/.test(row.fc) ? AP_COLOR : FC_COLOR;
+      ctx.fillStyle = fcBg;
       roundRect(ctx, x + CW - 7 - tw, cy + 41, tw, 20, 10);
       ctx.fill();
-      ctx.fillStyle = '#1c1b2b';
+      ctx.strokeStyle = fcLine;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = fcFg;
       ctx.fillText(t, x + CW - 13, cy + 55);
     }
     // 左上：在 NEW／OLD 裡的名次
