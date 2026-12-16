@@ -601,11 +601,12 @@ async function drawB50Image(data, r, S) {
   ctx.textBaseline = 'alphabetic';
   const avg = a => (a.length ? a.reduce((t, x) => t + x.ra, 0) / a.length : 0);
   let y = PAD + HEAD;
-  const section = (title, rows) => {
+  // 區塊標題：名稱（Rating 總和），右邊是平均
+  const section = (title, rows, sum) => {
     const a = avg(rows);
     ctx.fillStyle = '#1c1b2b';
     ctx.font = font(26, 900);
-    ctx.fillText(title, PAD, y + 32);
+    ctx.fillText(`${title} (${sum})`, PAD, y + 32);
     ctx.fillStyle = '#7a7690';
     ctx.font = font(15, 600);
     ctx.textAlign = 'right';
@@ -613,7 +614,7 @@ async function drawB50Image(data, r, S) {
     ctx.textAlign = 'left';
     y += SEC;
   };
-  const card = (x, cy, row, showVer) => {
+  const card = (x, cy, row, no, showVer) => {
     const color = DIFF_COLORS[row.diff];
     ctx.save();
     roundRect(ctx, x, cy, CW, CH, 10);
@@ -640,18 +641,26 @@ async function drawB50Image(data, r, S) {
     ctx.font = font(24, 900);
     ctx.textAlign = 'right';
     ctx.fillText(String(row.ra), x + CW - 8, cy + 26);
-    // 左上：FC／AP
+    // 單曲 Rating 下方：FC／AP，靠右對齊
     if (row.fc) {
-      ctx.textAlign = 'left';
       ctx.font = font(12, 900);
       const t = FC_LABEL[row.fc] || '',
         tw = ctx.measureText(t).width + 12;
       ctx.fillStyle = /^ap/.test(row.fc) ? '#ffd23f' : '#3fdd90';
-      roundRect(ctx, x + 6, cy + 6, tw, 20, 10);
+      roundRect(ctx, x + CW - 7 - tw, cy + 41, tw, 20, 10);
       ctx.fill();
       ctx.fillStyle = '#1c1b2b';
-      ctx.fillText(t, x + 12, cy + 20);
+      ctx.fillText(t, x + CW - 13, cy + 55);
     }
+    // 左上：在 NEW／OLD 裡的名次
+    ctx.textAlign = 'left';
+    ctx.font = font(14, 900);
+    const tag = '#' + no;
+    ctx.fillStyle = 'rgba(10,8,20,.72)';
+    roundRect(ctx, x + 6, cy + 6, ctx.measureText(tag).width + 14, 22, 8);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.fillText(tag, x + 13, cy + 22);
     // 下方：定數、達成率、評級、歌名、DX／ST
     const rank = rankOf(row.ach);
     ctx.textAlign = 'left';
@@ -696,14 +705,15 @@ async function drawB50Image(data, r, S) {
         PAD + (i % COLS) * (CW + GAP),
         y + Math.floor(i / COLS) * (CH + GAP + (showVer ? VER : 0)),
         row,
+        i + 1,
         showVer,
       );
     });
     y += Math.ceil(rows.length / COLS) * (CH + GAP + (showVer ? VER : 0));
   };
-  section('NEW', r.b15);
+  section('NEW', r.b15, r.new15);
   grid(r.b15, true);
-  section('OTHERS', r.b35);
+  section('OLD', r.b35, r.old35);
   grid(r.b35, false);
   ctx.fillStyle = '#9a96b0';
   ctx.font = font(13, 500);
