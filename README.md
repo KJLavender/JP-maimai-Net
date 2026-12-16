@@ -76,6 +76,7 @@ This is the one command for a routine update. It scrapes SEGA for Japan and Taiw
 | Script | What it does |
 |---|---|
 | `scripts/songs.py` | Downloads the arcade-songs dataset and slims it into `data/songs.json` (about 740 KB). Saves small cover images to `data/covers/` (about 15 MB, only new ones are downloaded). Both are committed and served by this site, so the maimai page keeps working if the source goes away. If the source is down or returns far fewer songs, the old files are kept. Needs `pip install pykakasi pyyaml` |
+| `scripts/songs_patch.py` | Called by `build_site.py`. Merges songs that arcade-songs does not have yet from `data/songs_patch.json` (edited by hand) into `site/songs.json`. `dx` / `std` list the chart constants from Basic to Re:Master. Once the source has the song, the source wins and the build tells you the patch entry can be removed |
 | `scripts/google_place_ids.py` | Looks up each arcade's Google place ID with the Places API, so store info and navigation open the exact place. Needs `GOOGLE_MAPS_API_KEY` in `.env` (never committed). Only place IDs are stored, following Google's caching rules |
 | `scripts/google_hours.py` | Fills opening hours, including per-weekday hours, from Google Place Details for all Taiwan arcades and for Japanese ones with no official hours. It stays under the daily quota and the 1,000 free calls per month |
 | `scripts/history.py` | Records the arcade-count snapshot for the stats page. `--backfill` rebuilds early snapshots from git history |
