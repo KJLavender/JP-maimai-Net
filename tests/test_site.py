@@ -694,8 +694,13 @@ export const getDocs = async q => {
     D.context.close()
 
     # ---------- 🎵 B50（假的 maimai DX NET，跑真的書籤工具） ----------
-    songs = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "songs.json"),
-                           encoding="utf-8"))
+    # 讀 site/ 裡套用過 data/songs_patch.json 的版本，和網頁看到的一致
+    ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    songs = json.load(open(os.path.join(ROOT, "site", "songs.json"), encoding="utf-8"))
+    patch = json.load(open(os.path.join(ROOT, "data", "songs_patch.json"), encoding="utf-8"))["songs"]
+    have = {(s[0], sh[0]) for s in songs["songs"] for sh in s[10]}
+    check("歌曲補丁：補丁裡的歌都在歌單裡", all((x["title"], t) in have for x in patch
+                                    for t, k in ((0, "dx"), (1, "std")) if x.get(k)), f"{len(patch)} 首")
 
     def view_of(sh, intl=True):   # [等級, 定數, 估計, 版本]；國際版有不同數值時用國際版
         return sh[9] if intl and sh[9] else [sh[2], sh[3], sh[4], sh[8]]
