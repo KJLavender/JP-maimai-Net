@@ -173,6 +173,10 @@ with sync_playwright() as p:
     page.wait_for_selector(".mc", timeout=15000)
     check("地圖：叢集圖示出現", page.locator(".mc").count() > 0, str(page.locator(".mc").count()))
     check("地圖：圖例出現", page.locator(".legend").is_visible())
+    check("地圖：右下角有公制比例尺",
+          page.locator(".leaflet-bottom.leaflet-right .leaflet-control-scale-line").count() == 1
+          and re.search(r"\d+ k?m", page.inner_text(".leaflet-control-scale-line")),
+          page.inner_text(".leaflet-control-scale-line"))
     try: page.wait_for_selector(".leaflet-tile-loaded", timeout=10000)
     except Exception: pass
     tiles = page.locator(".leaflet-tile-loaded").count()
