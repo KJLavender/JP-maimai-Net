@@ -688,6 +688,13 @@ body.has-route #toast {
 .leaflet-control-attribution a {
   color: var(--muted);
 }
+.leaflet-control-scale-line {
+  background: var(--hdr);
+  color: var(--text);
+  border-color: var(--muted);
+  font-size: 0.68rem;
+  text-shadow: none; /* Leaflet 預設 1px 白色陰影，深色模式下會變成重影 */
+}
 .mc {
   display: flex;
   align-items: center;
