@@ -18,21 +18,49 @@ jobs:
             echo "::error::templates/ 排版不符，請在本機執行 npx prettier@3.9.10 --write templates/ 後再 commit"
             exit 1; }
 
+  # 只加歌（songs_patch.json）、加封面（data/covers/）或改說明文件（*.md）時，
+  # 只建站確認補丁能套用、封面檔都在，跳過 Playwright。
+  # job 本身一定要跑：main 規定「E2E tests (Playwright)」要通過，整個跳過的話 PR 會卡住。
   e2e:
     name: E2E tests (Playwright)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: 這次改了哪些檔案
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then base="$PR_BASE"; else base="$PUSH_BEFORE"; fi
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "找不到比較基準，照常跑完整測試"; echo "data_only=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          files=$(git diff --name-only "$base"...HEAD)
+          echo "$files"
+          others=$(echo "$files" | grep -v -E '^data/covers/|^data/songs_patch\.json$|\.md$' || true)
+          if [ -n "$files" ] && [ -z "$others" ]; then
+            echo "只改了歌曲補丁／封面／說明文件，跳過 Playwright"; echo "data_only=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "data_only=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - name: Build site/ from data/ + templates/
+        env:
+          PYTHONIOENCODING: utf-8
         run: python scripts/build_site.py
       - name: Install Playwright
+        if: steps.scope.outputs.data_only != 'true'
         run: |
           pip install playwright
           python -m playwright install --with-deps chromium
       - name: Serve site/ and run tests
+        if: steps.scope.outputs.data_only != 'true'
         env:
           BROWSER_CHANNEL: ""
           PYTHONIOENCODING: utf-8
@@ -41,7 +69,7 @@ jobs:
           sleep 1
           python tests/test_site.py http://localhost:8765/index.html
       - name: Upload mobile screenshots
-        if: always()
+        if: always() && steps.scope.outputs.data_only != 'true'
         uses: actions/upload-artifact@v7
         with:
           name: screenshots
