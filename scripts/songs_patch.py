@@ -31,6 +31,13 @@ def apply_patch(d):
     have = {(s[0], sh[0]) for s in d["songs"] for sh in s[10]}
     added = 0
     for p in patch:
+        # 寫錯就讓建站失敗：CI 只改補丁時不跑 Playwright，靠這裡擋
+        if p["version"] not in vers:
+            raise SystemExit(f"songs_patch.json：{p['title']} 的 version「{p['version']}」不在 songs.json 裡")
+        if p["category"] not in d["cats"]:
+            raise SystemExit(f"songs_patch.json：{p['title']} 的 category「{p['category']}」不在 songs.json 裡")
+        if p.get("image") and not os.path.exists(os.path.join(paths.DATA, "covers", p["image"])):
+            raise SystemExit(f"songs_patch.json：{p['title']} 的封面 data/covers/{p['image']} 不存在")
         ver = vers.index(p["version"])
         reg = sum(1 << REGIONS.index(r) for r in p["regions"])
         sheets = []
