@@ -156,6 +156,7 @@ window.toggleVisited = function (idx, el) {
   }
 };
 function visitedBtnHTML(d) {
+  if (!isOn('conquest')) return ''; // ⚙️ 制霸關掉時，卡片上也不放「標記去過」
   const on = state.visited.has(d.i);
   return `<button class="chip vbtn" data-on="${on ? 1 : 0}" onclick="toggleVisited(${d._idx},this)">${on ? '✅ 去過' : '🏁 標記去過'}</button>`;
 }

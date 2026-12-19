@@ -115,6 +115,50 @@ header {
   cursor: pointer;
   flex: none;
 }
+/* ⚙️ 設定：齒輪下面展開的小選單 */
+.setwrap {
+  position: relative;
+  flex: none;
+}
+.setwrap > .iconbtn {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.popmenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  min-width: 12em;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow:
+    var(--shadow),
+    0 8px 24px rgba(0, 0, 0, 0.18);
+}
+.popmenu[hidden] {
+  display: none;
+}
+.popmenu button {
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: 700 0.86rem var(--f);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.popmenu button:hover,
+.popmenu button:focus-visible {
+  background: var(--surface2);
+}
 .eyebrow {
   font-size: 0.8rem;
   letter-spacing: 0.2em;
@@ -2080,6 +2124,45 @@ body[data-view='b50'] .filters {
 }
 .rt-sw input:focus-visible + span {
   outline: 2px solid var(--magenta);
+}
+.rt-sw input:disabled,
+.rt-sw input:disabled + span {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* 🧩 功能開啟／關閉 */
+.feat-list {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.feat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.feat.feat-sub {
+  padding-left: 26px;
+}
+.feat-n {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+.feat.feat-sub .feat-n {
+  font-weight: 500;
+  font-size: 0.86rem;
+}
+.feat-n small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 400;
 }
 
 /* ---------- 🎯 目標 Rating、🆚 比較、✈️ 日版限定 ---------- */

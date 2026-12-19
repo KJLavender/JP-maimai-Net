@@ -983,7 +983,7 @@ function renderJpOnly(el, S) {
     <p class="count">${list.length} 首歌、${sheetsN} 個譜面${all.length !== list.length ? `（全部 ${all.length} 首）` : ''}</p>
     <div class="cq-actions">
       <button class="btn small" id="jp-addall"${missing.length ? '' : ' disabled'}>⭐ 全部加入我的清單（${missing.length} 首）</button>
-      <button class="btn ghost small" id="jp-mine">看我的清單</button>
+      ${isOn('mai:lib') ? '<button class="btn ghost small" id="jp-mine">看我的清單</button>' : ''}
     </div>
     ${rows || '<div class="empty">沒有符合的歌</div>'}`;
   const save = () => {
@@ -1009,14 +1009,16 @@ function renderJpOnly(el, S) {
     toast(`已把 ${missing.length} 首加入我的清單`);
     renderJpOnly(el, S);
   };
-  el.querySelector('#jp-mine').onclick = () => {
-    // 清掉曲庫原本的篩選，才看得到整份清單
-    mai.f = { ...DEFAULT_F, mine: true, region: 'jp', view: 'song' };
-    LS.set('maiFilter', mai.f);
-    mai.tab = 'lib';
-    LS.set('maiTab', 'lib');
-    renderMai(document.getElementById('b50'));
-  };
+  const mineBtn = el.querySelector('#jp-mine');
+  if (mineBtn)
+    mineBtn.onclick = () => {
+      // 清掉曲庫原本的篩選，才看得到整份清單
+      mai.f = { ...DEFAULT_F, mine: true, region: 'jp', view: 'song' };
+      LS.set('maiFilter', mai.f);
+      mai.tab = 'lib';
+      LS.set('maiTab', 'lib');
+      renderMai(document.getElementById('b50'));
+    };
   el.querySelectorAll('.jp-fav').forEach(
     b =>
       (b.onclick = () => {
@@ -1043,12 +1045,19 @@ const MAI_TABS = [
   ['jp', '✈️ 日版限定'],
 ];
 function renderMai(el) {
+  // ⚙️ 設定裡關掉的子分頁不顯示（設定保證至少留一個）
+  const tabs = MAI_TABS.filter(([t]) => isOn('mai:' + t));
   let tab = mai.tab || LS.get('maiTab', 'b50');
-  if (!MAI_TABS.some(t => t[0] === tab)) tab = 'lib';
+  if (!tabs.some(t => t[0] === tab)) tab = (tabs.find(t => t[0] === 'lib') || tabs[0])[0];
   mai.tab = tab;
-  el.innerHTML = `<div class="mai-tabs">${MAI_TABS.map(
-    ([t, n]) => `<button data-t="${t}"${t === tab ? ' data-on="1"' : ''}>${n}</button>`,
-  ).join('')}</div><div id="mai-body"><div class="empty">載入歌曲資料…</div></div>`;
+  // 只剩一個子分頁就不用切換列
+  el.innerHTML = `${
+    tabs.length > 1
+      ? `<div class="mai-tabs">${tabs
+          .map(([t, n]) => `<button data-t="${t}"${t === tab ? ' data-on="1"' : ''}>${n}</button>`)
+          .join('')}</div>`
+      : ''
+  }<div id="mai-body"><div class="empty">載入歌曲資料…</div></div>`;
   el.querySelectorAll('.mai-tabs button').forEach(
     b =>
       (b.onclick = () => {
