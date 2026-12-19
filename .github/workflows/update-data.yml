@@ -1,6 +1,6 @@
 name: Weekly data update
 
-# 每週一 03:00（日本時間）重爬 SEGA 官網，有變動就開 PR 到 test，摘要寫在 PR 內文
+# 每週一 03:00（日本時間）重爬 SEGA 官網，有變動就開 PR 到 main，摘要寫在 PR 內文
 on:
   schedule:
     - cron: "0 18 * * 0"
@@ -9,6 +9,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write # 觸發 ci.yml，讓 PR 有 main 規定要通過的 E2E 檢查
 
 concurrency:
   group: data-update
@@ -21,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: test
+          ref: main
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
@@ -73,7 +74,7 @@ jobs:
           sleep 1
           python tests/test_site.py http://localhost:8765/index.html
 
-      - name: Open PR to test
+      - name: Open PR to main
         if: steps.diff.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -85,6 +86,8 @@ jobs:
           git add data/
           git commit -m "資料更新 $(date -u +%Y-%m-%d)"
           git push -f origin "$branch"
-          { cat data/update_summary.md; echo; echo "E2E 測試已在更新流程中通過。合併到 test 後會部署到測試版。"; } > body.md
-          gh pr create --base test --head "$branch" --title "資料更新 $(date -u +%Y-%m-%d)" --body-file body.md \
+          { cat data/update_summary.md; echo; echo "E2E 測試已在更新流程中通過。合併到 main 後會部署到正式站。"; } > body.md
+          gh pr create --base main --head "$branch" --title "資料更新 $(date -u +%Y-%m-%d)" --body-file body.md \
             || gh pr edit "$branch" --body-file body.md
+          # GITHUB_TOKEN 開的 PR 不會觸發 CI，main 的必過檢查會一直卡著，所以在這個分支上手動跑一次
+          gh workflow run ci.yml --ref "$branch"
