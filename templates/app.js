@@ -39,6 +39,17 @@ const LS = {
     } catch (_) {}
   },
 };
+/* ⚙️ 功能開關：用不到的分頁可以關掉，只存在這個瀏覽器。
+   存「關掉的」那些，之後新加的功能預設是開的。maimai 子分頁用 'mai:<tab>' */
+const featOff = new Set(LS.get('featOff', []));
+const isOn = id => !featOff.has(id);
+const PAGES = [
+  ['list', '📋', '清單'],
+  ['map', '🗺️', '地圖'],
+  ['conquest', '🏆', '制霸'],
+  ['stats', '📊', '統計'],
+  ['b50', '🎵', 'maimai'],
+];
 const SHORT = {
   'maimai でらっくす': 'maimai DX',
   'maimai DX International Version': 'maimai DX Intl',
@@ -99,9 +110,7 @@ function readHash() {
   state.openOnly = h.get('open') === '1';
   state.lateOnly = h.get('late') === '1';
   state.pref = h.get('pref') || '';
-  state.view = ['list', 'map', 'conquest', 'stats', 'b50'].includes(h.get('view'))
-    ? h.get('view')
-    : 'list';
+  state.view = PAGES.some(([v]) => v === h.get('view')) ? h.get('view') : 'list';
   const at = (h.get('at') || '').split(',');
   if (at.length >= 3 && !isNaN(+at[0]) && !isNaN(+at[1])) {
     state.origin = { lat: +at[0], lng: +at[1], label: at.slice(2).join(','), src: 'search' };
@@ -356,13 +365,8 @@ function renderStatusRow() {
   row.appendChild(clr);
   // 分頁切換：電腦在標題列下方，手機是畫面底部的導覽列（CSS 處理）
   const vt = document.getElementById('tabs');
-  vt.innerHTML = [
-    ['list', '📋', '清單'],
-    ['map', '🗺️', '地圖'],
-    ['conquest', '🏆', '制霸'],
-    ['stats', '📊', '統計'],
-    ['b50', '🎵', 'maimai'],
-  ]
+  if (!isOn(state.view)) state.view = 'list';
+  vt.innerHTML = PAGES.filter(([v]) => isOn(v))
     .map(
       ([v, i, t]) =>
         `<button data-v="${v}"${state.view === v ? ' data-on="1"' : ''}><span class="ti">${i}</span><span>${t}</span></button>`,
@@ -377,7 +381,6 @@ function renderStatusRow() {
       }),
   );
   row.appendChild(chip('share', '🗓️ 排行程', false, () => openPlan()));
-  row.appendChild(chip('share', '🔗 分享', false, () => shareView()));
 }
 function renderAllRows() {
   renderGameRow();
@@ -487,22 +490,6 @@ function startRoute() {
 }
 document.getElementById('routestart').onclick = startRoute;
 
-window.shareView = async () => {
-  writeHash();
-  const url = location.href;
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: '音GO · 找機廳', url });
-      return;
-    } catch (_) {}
-  }
-  try {
-    await navigator.clipboard.writeText(url);
-    toast('已複製連結，貼給朋友就能看到同樣的篩選');
-  } catch (_) {
-    prompt('複製這個連結：', url);
-  }
-};
 document.getElementById('q').addEventListener('input', e => {
   state.q = e.target.value.trim();
   render();
@@ -724,6 +711,8 @@ function renderMap(rs) {
 }
 
 function render() {
+  // 關掉的分頁（舊分享連結、帳號選單的捷徑…）一律退回清單
+  if (!isOn(state.view)) state.view = 'list';
   writeHash();
   const listEl = document.getElementById('list'),
     mapEl = document.getElementById('map');
@@ -820,3 +809,68 @@ document.getElementById('themebtn').onclick = () => {
 };
 darkMQ.addEventListener('change', applyTheme);
 applyTheme();
+
+/* ⚙️ 設定：齒輪點開的小選單 */
+const setBtn = document.getElementById('setbtn'),
+  setMenu = document.getElementById('setmenu');
+function toggleSetMenu(open) {
+  setMenu.hidden = !open;
+  setBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+setBtn.onclick = e => {
+  e.stopPropagation();
+  toggleSetMenu(setMenu.hidden);
+};
+document.addEventListener('click', e => {
+  if (!setMenu.hidden && !setMenu.contains(e.target)) toggleSetMenu(false);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !setMenu.hidden) {
+    toggleSetMenu(false);
+    setBtn.focus();
+  }
+});
+document.getElementById('set-feat').onclick = () => {
+  toggleSetMenu(false);
+  openFeatures();
+};
+
+/* 🧩 功能開啟／關閉：每一列一個開關，改了馬上生效 */
+function openFeatures() {
+  const sw = (id, on, dis) =>
+    `<span class="rt-sw"><input type="checkbox" data-f="${id}"${on ? ' checked' : ''}${dis ? ' disabled' : ''}><span></span></span>`;
+  const row = (id, name, hint, sub) =>
+    `<label class="feat${sub ? ' feat-sub' : ''}"><span class="feat-n">${name}${hint ? `<small>${hint}</small>` : ''}</span>${sw(id, isOn(id), id === 'list')}</label>`;
+  const HINT = {
+    list: '固定開啟',
+    conquest: '連同機廳卡片上的「標記去過」',
+  };
+  const maiSubs = MAI_TABS.filter(([t]) => isOn('mai:' + t));
+  const html = PAGES.map(([v, i, t]) => {
+    let h = row(v, `${i} ${t}`, HINT[v]);
+    if (v === 'b50' && isOn('b50'))
+      h += MAI_TABS.map(([t, n]) => row('mai:' + t, n, '', true)).join('');
+    return h;
+  }).join('');
+  const d = ensureDialog(
+    'features',
+    `<h2>功能開啟／關閉</h2>
+    <p class="dlg-hint">用不到的分頁可以關掉，畫面會清爽一點。設定只存在這個瀏覽器，資料不會被刪掉，隨時可以再打開。</p>
+    <div class="feat-list">${html}</div>`,
+  );
+  // maimai 子分頁至少留一個：只剩一個開著時把它鎖住
+  const last = maiSubs.length === 1 && d.querySelector(`[data-f="mai:${maiSubs[0][0]}"]`);
+  if (last) last.disabled = true;
+  d.querySelectorAll('input[data-f]').forEach(
+    c =>
+      (c.onchange = () => {
+        c.checked ? featOff.delete(c.dataset.f) : featOff.add(c.dataset.f);
+        LS.set('featOff', [...featOff]);
+        renderStatusRow();
+        render();
+        openFeatures(); // 重畫對話框（maimai 子分頁跟著顯示／隱藏）
+        d.querySelector(`[data-f="${c.dataset.f}"]`)?.focus();
+      }),
+  );
+  if (!d.open) d.showModal();
+}

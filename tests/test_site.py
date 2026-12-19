@@ -243,7 +243,6 @@ with sync_playwright() as p:
     n_mine, _ = count(page)
     shared = page.url
     check("分享：篩選條件寫進網址", "pref=" in shared and "late=1" in shared, shared[-60:])
-    check("分享：有分享按鈕", chip(page, "分享").is_visible())
     friend = b.new_context(viewport={"width": 1280, "height": 900}).new_page()
     friend.goto(shared, wait_until="networkidle")
     n_friend, _ = count(friend)

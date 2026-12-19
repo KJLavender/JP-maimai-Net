@@ -459,18 +459,20 @@ function openMenu() {
     </div>
     <div class="me-sync">☁️ 自動同步 · ${syncStatusText()}${retryHTML('me-sync')}</div>
     <div class="me-acts">
-      <button class="btn small" id="me-conq">🏆 我的制霸</button>
+      ${isOn('conquest') ? '<button class="btn small" id="me-conq">🏆 我的制霸</button>' : ''}
       <button class="btn ghost small" id="me-out">登出</button>
     </div>
     <button class="linkbtn danger" id="me-del">刪除帳號</button>`,
   );
-  d.querySelector('#me-conq').onclick = () => {
-    d.close();
-    state.view = 'conquest';
-    renderStatusRow();
-    render();
-    scrollTo(0, 0);
-  };
+  const conq = d.querySelector('#me-conq');
+  if (conq)
+    conq.onclick = () => {
+      d.close();
+      state.view = 'conquest';
+      renderStatusRow();
+      render();
+      scrollTo(0, 0);
+    };
   const retry = d.querySelector('#me-sync');
   if (retry) retry.onclick = () => (d.close(), syncNow(true));
   d.querySelector('#me-out').onclick = logout;
