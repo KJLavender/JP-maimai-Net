@@ -800,7 +800,7 @@ function applyTheme() {
   const t = LS.get('theme', null),
     dark = t ? t === 'dark' : darkMQ.matches;
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.getElementById('themebtn').textContent = dark ? '☀️' : '🌙';
+  document.getElementById('themebtn').setAttribute('aria-checked', String(dark));
   document.querySelector('meta[name="theme-color"]').content = dark ? '#141230' : '#f4f5fa';
 }
 document.getElementById('themebtn').onclick = () => {
