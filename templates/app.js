@@ -377,7 +377,6 @@ function renderStatusRow() {
       }),
   );
   row.appendChild(chip('share', '🗓️ 排行程', false, () => openPlan()));
-  row.appendChild(chip('share', '🔗 分享', false, () => shareView()));
 }
 function renderAllRows() {
   renderGameRow();
@@ -487,22 +486,6 @@ function startRoute() {
 }
 document.getElementById('routestart').onclick = startRoute;
 
-window.shareView = async () => {
-  writeHash();
-  const url = location.href;
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: '音GO · 找機廳', url });
-      return;
-    } catch (_) {}
-  }
-  try {
-    await navigator.clipboard.writeText(url);
-    toast('已複製連結，貼給朋友就能看到同樣的篩選');
-  } catch (_) {
-    prompt('複製這個連結：', url);
-  }
-};
 document.getElementById('q').addEventListener('input', e => {
   state.q = e.target.value.trim();
   render();
