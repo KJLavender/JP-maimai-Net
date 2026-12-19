@@ -4,8 +4,7 @@
 
 OtoGO is a website that shows which arcades in Japan and Taiwan have rhythm games such as maimai DX, CHUNITHM, ONGEKI and Project DIVA, and whether they are open right now. The list comes from SEGA's official arcade search (ALL.Net). A script collects it and packs it into one page that works offline and can be added to a phone's home screen.
 
-Production: <https://maimai-japan-map.netlify.app> (branch `main`)
-Staging: <https://test--maimai-japan-map.netlify.app> (branch `test`)
+Website: <https://maimai-japan-map.netlify.app> (branch `main`)
 
 [![CI](https://github.com/KJLavender/JP-maimai-Net/actions/workflows/ci.yml/badge.svg)](https://github.com/KJLavender/JP-maimai-Net/actions/workflows/ci.yml)
 
@@ -86,7 +85,7 @@ Every script finds its files by itself, so you can run it from any folder.
 
 ## Weekly update, tests and deployment
 
-Weekly data update (`.github/workflows/update-data.yml`): every Monday at 03:00 JST, GitHub Actions re-scrapes the data and runs `songs.py`. If anything changed, it runs the end-to-end tests and opens a pull request against `test` that lists new and removed arcades and game or hours changes. You can also start it by hand from the Actions tab. Music Game Map blocks GitHub Actions, so the weekly job reuses `data/mgm_cache.csv`. Run `python scripts/update_data.py --mgm` on your own computer now and then to refresh Taiwan Chinese names and machine details. If that scan fails, the old cache is kept.
+Weekly data update (`.github/workflows/update-data.yml`): every Monday at 03:00 JST, GitHub Actions re-scrapes the data and runs `songs.py`. If anything changed, it runs the end-to-end tests and opens a pull request against `main` that lists new and removed arcades and game or hours changes. You can also start it by hand from the Actions tab. Music Game Map blocks GitHub Actions, so the weekly job reuses `data/mgm_cache.csv`. Run `python scripts/update_data.py --mgm` on your own computer now and then to refresh Taiwan Chinese names and machine details. If that scan fails, the old cache is kept.
 
 CI (`.github/workflows/ci.yml`, on push and pull request to `main` or `test`): checks the formatting of `templates/` with Prettier, builds the site, and runs `tests/test_site.py` in Chromium with Playwright. The tests click through search, filters, favorites, geolocation, routes, the map, machine details, share links, visit tracking, stats, accounts and sync, opening status and the mobile layout.
 
@@ -107,12 +106,7 @@ Formatting: `templates/` follows Prettier (settings in `.prettierrc.json`) and C
 npx prettier@3.9.10 --write templates/
 ```
 
-Branches:
-
-| Branch | URL | Rules |
-|---|---|---|
-| `test` | https://test--maimai-japan-map.netlify.app | Collaborators push directly. Every push deploys |
-| `main` | https://maimai-japan-map.netlify.app | Changes arrive by pull request from `test`. CI must pass and the maintainer listed in `.github/CODEOWNERS` must approve. Merging deploys |
+Branches: there is only `main`, and it is what the website runs. Make changes on your own branch and open a pull request to `main`. CI must pass and the maintainer listed in `.github/CODEOWNERS` must approve. Merging deploys.
 
 The service worker cache name is a hash of the whole site, so any change produces a new cache and people who installed the app get the new version without a manual version bump.
 
@@ -121,7 +115,7 @@ The service worker cache name is a hash of the whole site, so any change produce
 You do this once. Until `FIREBASE_CONFIG` in `templates/account.js` is filled in, the sign-in button is hidden.
 
 1. In the [Firebase console](https://console.firebase.google.com/), create a project (pick the existing Google Cloud project, Spark free plan).
-2. Authentication, Sign-in method: turn on Email/Password and Google. Under Settings, Authorized domains, add `maimai-japan-map.netlify.app` and `test--maimai-japan-map.netlify.app` (`localhost` is there by default).
+2. Authentication, Sign-in method: turn on Email/Password and Google. Under Settings, Authorized domains, add `maimai-japan-map.netlify.app` (`localhost` is there by default).
 3. Firestore Database: create a database in production mode (for example region `asia-east1`). Under Rules, paste [`firestore.rules`](firestore.rules) and publish.
 4. Project settings, Your apps: add a Web app. Copy `apiKey`, `authDomain`, `projectId` and `appId` into `FIREBASE_CONFIG` in `templates/account.js`.
 5. In the Google Cloud console, go to Google Auth Platform, Audience, and publish the app. While it is in Testing, only listed test users can sign in with Google.

@@ -4,8 +4,7 @@
 
 音GO 是一個網站，可以查日本和台灣哪些機廳有 maimai DX、CHUNITHM、オンゲキ、Project DIVA 等音樂遊戲，以及現在有沒有營業。名單來自 SEGA 官方的機廳檢索（ALL.Net）。腳本把資料抓下來，整理成一個可以離線使用、也能加到手機桌面的單頁網站。
 
-正式版：<https://maimai-japan-map.netlify.app>（`main` 分支）
-測試版：<https://test--maimai-japan-map.netlify.app>（`test` 分支）
+網站：<https://maimai-japan-map.netlify.app>（`main` 分支）
 
 [![CI](https://github.com/KJLavender/JP-maimai-Net/actions/workflows/ci.yml/badge.svg)](https://github.com/KJLavender/JP-maimai-Net/actions/workflows/ci.yml)
 
@@ -86,7 +85,7 @@ python scripts/update_data.py --mgm
 
 ## 每週更新、測試與部署
 
-每週資料更新（`.github/workflows/update-data.yml`）：每週一日本時間 03:00，GitHub Actions 重爬資料並執行 `songs.py`。有變動時，會先跑端對端測試，再對 `test` 分支開一個 PR，列出新增和移除的機廳，以及遊戲或營業時間的變動。也可以在 Actions 頁面手動觸發。Music Game Map 會擋 GitHub Actions，所以每週的工作沿用 `data/mgm_cache.csv`。要更新台灣中文名和機台資訊，請偶爾在自己的電腦執行 `python scripts/update_data.py --mgm`。掃描失敗時會保留舊的快取。
+每週資料更新（`.github/workflows/update-data.yml`）：每週一日本時間 03:00，GitHub Actions 重爬資料並執行 `songs.py`。有變動時，會先跑端對端測試，再對 `main` 開一個 PR，列出新增和移除的機廳，以及遊戲或營業時間的變動。也可以在 Actions 頁面手動觸發。Music Game Map 會擋 GitHub Actions，所以每週的工作沿用 `data/mgm_cache.csv`。要更新台灣中文名和機台資訊，請偶爾在自己的電腦執行 `python scripts/update_data.py --mgm`。掃描失敗時會保留舊的快取。
 
 CI（`.github/workflows/ci.yml`，推送或對 `main`、`test` 開 PR 時執行）：用 Prettier 檢查 `templates/` 的排版、建置網站，再用 Playwright 在 Chromium 裡執行 `tests/test_site.py`。測試會實際操作搜尋、篩選、收藏、定位、路線、地圖、機台資訊、分享連結、制霸紀錄、統計、帳號與同步、營業狀態和手機版面。
 
@@ -107,12 +106,7 @@ BROWSER_CHANNEL= python tests/test_site.py
 npx prettier@3.9.10 --write templates/
 ```
 
-分支：
-
-| 分支 | 網址 | 規則 |
-|---|---|---|
-| `test` | https://test--maimai-japan-map.netlify.app | 協作者可以直接推送，每次推送都會部署 |
-| `main` | https://maimai-japan-map.netlify.app | 變更要從 `test` 開 PR 進來，CI 要通過，且 `.github/CODEOWNERS` 列的維護者要核准。合併後部署 |
+分支：只有 `main`，網站跑的就是它。改東西時自己開一個分支，再開 PR 到 `main`。CI 要通過，且 `.github/CODEOWNERS` 列的維護者要核准，合併後部署。
 
 Service Worker 的快取名稱是整個網站內容的雜湊值，所以只要有任何變動就會產生新的快取，裝了這個 App 的人會自動拿到新版，不用手動改版本號。
 
@@ -121,7 +115,7 @@ Service Worker 的快取名稱是整個網站內容的雜湊值，所以只要�
 只需要做一次。在 `templates/account.js` 的 `FIREBASE_CONFIG` 填好之前，登入按鈕不會顯示。
 
 1. 到 [Firebase 控制台](https://console.firebase.google.com/)建立專案（選既有的 Google Cloud 專案，用 Spark 免費方案）。
-2. Authentication > Sign-in method：開啟 Email/Password 和 Google。在 Settings > Authorized domains 加入 `maimai-japan-map.netlify.app` 和 `test--maimai-japan-map.netlify.app`（`localhost` 預設就有）。
+2. Authentication > Sign-in method：開啟 Email/Password 和 Google。在 Settings > Authorized domains 加入 `maimai-japan-map.netlify.app`（`localhost` 預設就有）。
 3. Firestore Database：用正式模式建立資料庫（例如區域選 `asia-east1`）。在 Rules 貼上 [`firestore.rules`](firestore.rules) 並發佈。
 4. Project settings > Your apps：新增 Web app，把 `apiKey`、`authDomain`、`projectId`、`appId` 複製到 `templates/account.js` 的 `FIREBASE_CONFIG`。
 5. 到 Google Cloud 控制台的 Google Auth Platform > Audience，把應用程式發佈。還在 Testing 狀態時，只有列出的測試使用者能用 Google 登入。

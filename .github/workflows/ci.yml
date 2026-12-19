@@ -2,9 +2,11 @@ name: CI
 
 on:
   push:
-    branches: [main, test]
+    branches: [main]
   pull_request:
-    branches: [main, test]
+    branches: [main]
+  # 每週資料更新用 GITHUB_TOKEN 開 PR，不會觸發 pull_request，由它手動觸發這裡補跑必過檢查
+  workflow_dispatch:
 
 jobs:
   format:
