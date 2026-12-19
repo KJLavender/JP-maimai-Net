@@ -18,8 +18,9 @@ jobs:
             echo "::error::templates/ 排版不符，請在本機執行 npx prettier@3.9.10 --write templates/ 後再 commit"
             exit 1; }
 
-  # 只加歌（songs_patch.json）、加封面（data/covers/）或改說明文件（*.md）時，
-  # 只建站確認補丁能套用、封面檔都在，跳過 Playwright。
+  # 只加歌（songs_patch.json）、加封面（data/covers/），或只改不會進 site/、測試也不讀的檔案
+  # （*.md、firestore.rules、.github/CODEOWNERS、.gitignore、.gitattributes）時，
+  # 只建站確認補丁能套用、封面檔都在，跳過 Playwright。CSS 照跑（見 issue #58）。
   # job 本身一定要跑：main 規定「E2E tests (Playwright)」要通過，整個跳過的話 PR 會卡住。
   e2e:
     name: E2E tests (Playwright)
@@ -41,9 +42,9 @@ jobs:
           fi
           files=$(git diff --name-only "$base"...HEAD)
           echo "$files"
-          others=$(echo "$files" | grep -v -E '^data/covers/|^data/songs_patch\.json$|\.md$' || true)
+          others=$(echo "$files" | grep -v -E '^data/covers/|^data/songs_patch\.json$|\.md$|^firestore\.rules$|^\.github/CODEOWNERS$|^\.gitignore$|^\.gitattributes$' || true)
           if [ -n "$files" ] && [ -z "$others" ]; then
-            echo "只改了歌曲補丁／封面／說明文件，跳過 Playwright"; echo "data_only=true" >> "$GITHUB_OUTPUT"
+            echo "只改了歌曲補丁／封面／文件或設定檔，跳過 Playwright"; echo "data_only=true" >> "$GITHUB_OUTPUT"
           else
             echo "data_only=false" >> "$GITHUB_OUTPUT"
           fi
