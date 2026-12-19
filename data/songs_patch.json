@@ -1,0 +1,24 @@
+{
+  "songs": [
+    {
+      "title": "Lunatic Vibes (Reku Mochizuki Remix)",
+      "artist": "K-forest remixed by Reku Mochizuki",
+      "category": "maimai",
+      "version": "MAGiCAL",
+      "regions": ["jp"],
+      "romaji": "lunaticvibesrekumotizukiremix",
+      "image": "5307fc8f5ba1d954df38ec36789188e4084a3699b036cb434c4c54dc3220c935.png",
+      "dx": [4.0, 8.3, 12.2, 14.0]
+    },
+    {
+      "title": "Colorfull:Encounter (K-forest Remix)",
+      "artist": "Reku Mochizuki remixed by K-forest",
+      "category": "maimai",
+      "version": "MAGiCAL",
+      "regions": ["jp"],
+      "romaji": "colorhullenconterkforestremix",
+      "image": "004184f9dbfffe69c9c3b47a649ac58dc0f88033565654c303138a7fdf3857f6.png",
+      "dx": [4.0, 8.5, 11.7, 14.0]
+    }
+  ]
+}

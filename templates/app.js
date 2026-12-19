@@ -660,6 +660,8 @@ function ensureMap() {
     attribution:
       'Style: <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a> (CC-BY-SA 2.0)',
   }).addTo(map);
+  // 右下角比例尺（只用公制），疊在版權列上方
+  L.control.scale({ position: 'bottomright', imperial: false, maxWidth: 120 }).addTo(map);
   const small = innerWidth < 500;
   cluster = L.markerClusterGroup({
     chunkedLoading: true,

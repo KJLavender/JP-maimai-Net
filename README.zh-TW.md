@@ -76,6 +76,7 @@ python scripts/update_data.py --mgm
 | 腳本 | 做什麼 |
 |---|---|
 | `scripts/songs.py` | 下載 arcade-songs 資料集，瘦身成 `data/songs.json`（約 740 KB），並把小張封面存到 `data/covers/`（約 15 MB，只下載新的）。兩者都會提交，由這個網站自己提供，所以來源消失時 maimai 頁面也能用。來源連不上或歌曲數量明顯變少時，會保留舊檔。需要 `pip install pykakasi pyyaml` |
+| `scripts/songs_patch.py` | 由 `build_site.py` 呼叫，把 `data/songs_patch.json`（手動維護）裡 arcade-songs 還沒收錄的歌合併進 `site/songs.json`。`dx`／`std` 依序填 Basic 到 Re:Master 的定數。來源收錄後以來源為準，建置時會提醒可以刪掉補丁 |
 | `scripts/google_place_ids.py` | 用 Places API 查每間機廳的 Google place ID，讓「店家資訊」和導航能開到正確的店。需要在 `.env` 設定 `GOOGLE_MAPS_API_KEY`（不要提交）。依 Google 的快取規定，只存 place ID |
 | `scripts/google_hours.py` | 從 Google Place Details 補營業時間（含每天不同的時段），對象是所有台灣機廳，以及日本沒有官方時間的機廳。不會超過每日配額和每月 1,000 次免費額度 |
 | `scripts/history.py` | 記錄統計頁用的機廳數量快照。`--backfill` 會從 git 歷史重建早期的快照 |

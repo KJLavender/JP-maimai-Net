@@ -2,7 +2,7 @@
 用法: python tests/test_site.py [url]       （預設 http://localhost:8765/index.html）
 環境變數: BROWSER_CHANNEL（預設 chrome；設成空字串用 Playwright 內建 Chromium）
           SCREENSHOT_DIR（手機截圖輸出位置，預設 tests/out）"""
-import json, os, sys, re, html
+import base64, json, os, sys, re, html
 from collections import Counter
 from urllib.parse import urlparse, unquote
 from playwright.sync_api import sync_playwright
@@ -173,6 +173,10 @@ with sync_playwright() as p:
     page.wait_for_selector(".mc", timeout=15000)
     check("地圖：叢集圖示出現", page.locator(".mc").count() > 0, str(page.locator(".mc").count()))
     check("地圖：圖例出現", page.locator(".legend").is_visible())
+    check("地圖：右下角有公制比例尺",
+          page.locator(".leaflet-bottom.leaflet-right .leaflet-control-scale-line").count() == 1
+          and re.search(r"\d+ k?m", page.inner_text(".leaflet-control-scale-line")),
+          page.inner_text(".leaflet-control-scale-line"))
     try: page.wait_for_selector(".leaflet-tile-loaded", timeout=10000)
     except Exception: pass
     tiles = page.locator(".leaflet-tile-loaded").count()
@@ -694,8 +698,13 @@ export const getDocs = async q => {
     D.context.close()
 
     # ---------- 🎵 B50（假的 maimai DX NET，跑真的書籤工具） ----------
-    songs = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "songs.json"),
-                           encoding="utf-8"))
+    # 讀 site/ 裡套用過 data/songs_patch.json 的版本，和網頁看到的一致
+    ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    songs = json.load(open(os.path.join(ROOT, "site", "songs.json"), encoding="utf-8"))
+    patch = json.load(open(os.path.join(ROOT, "data", "songs_patch.json"), encoding="utf-8"))["songs"]
+    have = {(s[0], sh[0]) for s in songs["songs"] for sh in s[10]}
+    check("歌曲補丁：補丁裡的歌都在歌單裡", all((x["title"], t) in have for x in patch
+                                    for t, k in ((0, "dx"), (1, "std")) if x.get(k)), f"{len(patch)} 首")
 
     def view_of(sh, intl=True):   # [等級, 定數, 估計, 版本]；國際版有不同數值時用國際版
         return sh[9] if intl and sh[9] else [sh[2], sh[3], sh[4], sh[8]]
@@ -793,7 +802,47 @@ export const getDocs = async q => {
     pic = page.evaluate("()=>{const i=document.querySelector('#b50img-pic');return [i.src.slice(0,22),i.naturalWidth]}")
     check("B50：匯出圖片（PNG、有下載按鈕）", pic == ["data:image/png;base64,", 2400]
           and page.locator("#b50img-dl").get_attribute("download").endswith(".png"), str(pic))
+    plates = page.evaluate("""async()=>{const r=[0,999,1000,3999,4000,7000,10000,12000,13999,14000,14500,15188].map(ratingPlate);
+      const ok=await Promise.all([...new Set(r)].map(u=>fetch(u).then(x=>x.ok&&x.headers.get('content-type').startsWith('image/'))));
+      return [r.map(u=>u.match(/rating_base_(\\w+)/)[1]).join(','), ok.every(Boolean)]}""")
+    check("B50：Rating 框依分數換官方底圖，圖檔都抓得到",
+          plates == ["normal,normal,blue,green,orange,red,purple,bronze,silver,gold,platinum,rainbow", True], str(plates))
+    with open(os.path.join(SHOTS, "b50-image.png"), "wb") as f:
+        f.write(base64.b64decode(page.locator("#b50img-pic").get_attribute("src").split(",", 1)[1]))
     page.locator("#b50img .dlg-x").click()
+
+    # ---------- 🗾 日版 maimaidx.jp：同一個書籤，改用日版定數、日版新曲 ----------
+    def jp_const(title, kind):
+        s = next(x for x in songs["songs"] if x[0] == title)
+        return next(sh[3] for sh in s[10] if sh[0] == (0 if kind == "dx" else 1) and sh[1] == 3)
+    want_jp = sum(ra(jp_const(s[0], s[1]), a, fc) for s, a, fc in plays)
+    jctx = b.new_context(viewport={"width": 1100, "height": 900})
+    jctx.route("https://maimaidx.jp/**", fake_mai)
+    jp = jctx.new_page()
+    jp.goto("https://maimaidx.jp/maimai-mobile/home/")
+    jp.evaluate("s=>{window.OTOGO_SITE=s}", site)
+    jp.once("dialog", lambda d: d.accept())
+    with jp.expect_navigation(url=lambda u: u.startswith(site)):
+        jp.add_script_tag(content=bm_src)
+    jp.wait_for_selector("#b50 .b50-total")
+    total_jp = jp.locator("#b50 .b50-total b").inner_text()
+    check("日版 B50：maimaidx.jp 也能用書籤工具，用日版定數算",
+          jp.evaluate("()=>JSON.parse(localStorage.getItem('maimai:mai')).reg") == "jp"
+          and "日版" in jp.locator("#b50 .b50-head small").first.inner_text() and total_jp == str(want_jp),
+          f"{total_jp} vs {want_jp}")
+    diff_k = jp.evaluate("""()=>{for(const [k,s] of mai.songs.idx) if(s[4][3]!=null&&s[7][3]!=null&&s[4][3]!==s[7][3])
+      return [k,s[4][3],s[7][3]]; return null}""")
+    if diff_k:
+        got = jp.evaluate("""([k])=>{const [t,kind]=k.split('|'),sc=[[t,kind,3,100.5,'','']],S=mai.songs;
+          return [computeB50({scores:sc,new:null},S).total,computeB50({reg:'jp',scores:sc,new:null},S).total]}""", diff_k)
+        check("日版 B50：同一個譜面國際版、日版定數不同時各用各的",
+              got == [ra(diff_k[1], 100.5, ""), ra(diff_k[2], 100.5, "")], f"{diff_k} → {got}")
+    check("日版 B50：新曲枠用日版最新兩個版本",
+          jp.evaluate("()=>mai.songs.newJp.length") == 2, str(jp.evaluate("()=>mai.songs.newJp")))
+    jp.locator("#b50-img").click()
+    jp.wait_for_selector("#b50img-pic", timeout=15000)
+    check("日版 B50：匯出圖片", jp.evaluate("()=>document.querySelector('#b50img-pic').naturalWidth") == 2400)
+    jctx.close()
 
     # ---------- 🎵 maimai 工具（按鈕） ----------
     page.locator(".mai-modes .chip", has_text="推分建議").click()

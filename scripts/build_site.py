@@ -10,6 +10,7 @@ import csv, os, re, json, datetime, hashlib, shutil
 from collections import Counter
 from urllib.parse import quote
 from tw_brands import brand_zh, MANUAL
+from songs_patch import apply_patch
 
 HEADER_KEYS = ["名稱","地址","都道府縣","營業時間","遊戲","郵遞區號","地圖連結","詳細連結","緯度","經度","中文名","google_place_id","營業時間來源","週營業時間","機台","mgm_id"]
 RHYTHM_ORDER = [
@@ -164,10 +165,14 @@ for name in STATIC:
     write_text(name, read_template(name))
 SONGS = os.path.join(paths.DATA, "songs.json")   # 🎵 maimai 頁的曲庫（scripts/songs.py 產生）
 if os.path.exists(SONGS):
-    write_text("songs.json", open(SONGS, encoding="utf-8").read())
+    # 來源還沒收錄的歌由 data/songs_patch.json 補上；data/songs.json 保持原樣，每週更新不會蓋掉補丁
+    songs = apply_patch(json.load(open(SONGS, encoding="utf-8")))
+    write_text("songs.json", json.dumps(songs, ensure_ascii=False, separators=(",", ":")))
 COVERS = os.path.join(paths.DATA, "covers")      # 封面存在自己這邊，來源關了也還在
 if os.path.isdir(COVERS):
     shutil.copytree(COVERS, os.path.join(paths.SITE, "covers"), dirs_exist_ok=True)
+# 官方 Rating 框底圖（maimaidx-eng.com 的 rating_base_*.png），B50 圖片用
+shutil.copytree(os.path.join(paths.TEMPLATES, "img"), os.path.join(paths.SITE, "img"), dirs_exist_ok=True)
 
 # Service Worker 快取名稱 = 網站內容的雜湊：任何檔案改了就換新快取，不用再手動改版本號
 digest = hashlib.sha256("".join([html_out] + [read_template(n) for n in STATIC]).encode()).hexdigest()[:10]

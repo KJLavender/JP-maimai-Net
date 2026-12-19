@@ -27,6 +27,7 @@ async function vsCode(data, S) {
     rating: data.rating,
     at: data.at,
     src: data.src,
+    reg: data.reg,
     scores: data.scores.filter(x => pick.has(x[0] + '|' + x[1] + '|' + x[2])),
     new: data.new ? data.new.filter(k => rows.some(x => x.title + '|' + x.kind === k)) : null,
     hist: (data.hist || []).slice(-30),

@@ -1,19 +1,26 @@
 /* 🏅 B50：成績配上 songs.json 的定數算 Rating（舊曲 B35＋新曲 B15），加上 📈 推分建議、📉 Rating 紀錄。
    成績存在這個瀏覽器（localStorage 'maimai:mai'）；登入時另存一份到帳號（account.js）。
-   成績格式：{v:1, at, name, rating, scores:[[歌名, 'dx'|'std', 難度0-4, 達成率, fc, fs]], new:[歌名|種類]|null, hist:[[at, rating]]}
+   成績格式：{v:1, at, name, rating, reg:'jp'|'intl'（沒有＝國際版）, scores:[[歌名, 'dx'|'std', 難度0-4, 達成率, fc, fs]], new:[歌名|種類]|null, hist:[[at, rating]]}
    這個檔案只定義函式，在 mai.js 之後、app.js 之前載入。 */
 
 // 書籤工具把成績放在網址 #mai=…；app.js 一載入就會改寫網址，所以先在這裡記下來
 const MAI_IMPORT = new URLSearchParams(location.hash.slice(1)).get('mai');
 
+// 成績是哪一版的（日版 maimaidx.jp／國際版 maimaidx-eng.com）：定數、版本、新曲枠都跟著換
+const isJp = data => data.reg === 'jp';
+const regName = data => (isJp(data) ? '日版' : '國際版');
+const newVersOf = (data, S) => (isJp(data) ? S.newJp : S.new);
+
 function computeB50(data, S) {
-  const fresh = data.new ? new Set(data.new) : null,
-    newVer = new Set(S.new),
+  const jp = isJp(data),
+    fresh = data.new ? new Set(data.new) : null,
+    newVer = new Set(newVersOf(data, S)),
     rows = [],
     unknown = [];
   for (const [title, kind, diff, ach, fc, fs] of data.scores) {
     const s = S.idx.get(title + '|' + kind),
-      c = s && s[4][diff];
+      c = s && s[jp ? 7 : 4][diff],
+      ver = s && s[jp ? 9 : 2];
     if (c == null) {
       unknown.push(title);
       continue;
@@ -27,9 +34,10 @@ function computeB50(data, S) {
       fc,
       fs,
       c,
-      est: !!(s[5] & (1 << diff)),
+      est: !!(s[jp ? 8 : 5] & (1 << diff)),
       img: s[3],
-      isNew: fresh ? fresh.has(title + '|' + kind) : newVer.has(s[2]),
+      ver,
+      isNew: fresh ? fresh.has(title + '|' + kind) : newVer.has(ver),
       ra: chartRating(c, ach, fc),
     });
   }
@@ -232,7 +240,7 @@ function guideHTML(open) {
     <ol>
       <li><b>電腦（Chrome）</b>：把這個按鈕拖到書籤列 → <a class="btn small b50-bm" href="${esc(bookmarkletCode())}">🎵 音GO 更新成績</a><br>
         <b>手機</b>：按 <button class="btn ghost small" id="b50-copy">📋 複製書籤程式碼</button>，隨便新增一個書籤，名稱改「音GO」、網址整個換成剛剛複製的程式碼。</li>
-      <li>打開 <a href="https://maimaidx-eng.com/maimai-mobile/" target="_blank" rel="noopener">maimai DX NET</a> 並登入。</li>
+      <li>打開 maimai DX NET 並登入：<a href="https://maimaidx-eng.com/maimai-mobile/" target="_blank" rel="noopener">國際版</a>／<a href="https://maimaidx.jp/maimai-mobile/" target="_blank" rel="noopener">日版</a>（日版要有スタンダードコース才看得到成績）。</li>
       <li>在 maimai DX NET 的頁面上點這個書籤（手機在網址列打「音GO」再點書籤），讀完會自動回到這裡。</li>
     </ol>
     <p class="cq-hint">只會讀你自己的成績；帳號密碼只在官網輸入，不會經過音GO。成績存在這個瀏覽器，登入音GO 後會同步到你的帳號。</p>
@@ -441,7 +449,7 @@ function renderB50(el, S) {
       <h3 class="b50-h">舊曲 B35 <small>${r.b35.length} 首</small></h3>${r.b35.map(b50RowHTML).join('')}`;
   el.innerHTML = `
     <div class="b50-head">
-      <div><div class="b50-name">${esc(data.name)}</div><small>官網 Rating ${data.rating || '—'} · 更新於 ${esc(when)}</small></div>
+      <div><div class="b50-name">${esc(data.name)}</div><small>${regName(data)} · 官網 Rating ${data.rating || '—'} · 更新於 ${esc(when)}</small></div>
       <div class="b50-total"><b>${r.total}</b><small>舊曲 ${r.old35} ＋ 新曲 ${r.new15}</small></div>
     </div>
     ${acct.user ? friendHTML() : ''}
@@ -483,6 +491,28 @@ const RANK_COLOR = {
   'S+': '#ff8a65',
   S: '#ff8a65',
 };
+// FC／AP 標示的 [底色, 字色, 框色]；照機台 FULL COMBO（綠）／ALL PERFECT（紅底金字）籌碼的配色
+const FC_COLOR = ['#12792f', '#e9ffd0', '#a4e22e'];
+const AP_COLOR = ['#b3202c', '#ffe27a', '#f0b63c'];
+// 新曲版本標籤的 [底色, 字色]；沒列到的版本用預設粉紅
+const VER_COLOR = { MAGiCAL: ['#c8f0d4', '#0b7a43'] };
+const VER_COLOR_DEFAULT = ['#ffd6ec', '#c2185b'];
+// Rating → 官方框底圖（img/rating_base_*.png，抓自 maimaidx-eng.com；日版用同一套）
+const RATING_PLATES = [
+  [15000, 'rainbow'],
+  [14500, 'platinum'],
+  [14000, 'gold'],
+  [13000, 'silver'],
+  [12000, 'bronze'],
+  [10000, 'purple'],
+  [7000, 'red'],
+  [4000, 'orange'],
+  [2000, 'green'],
+  [1000, 'blue'],
+  [0, 'normal'],
+];
+const ratingPlate = ra =>
+  `img/rating_base_${RATING_PLATES.find(([min]) => ra >= min)?.[1] || 'normal'}.png`;
 const loadImg = src =>
   new Promise(res => {
     const i = new Image();
@@ -514,7 +544,7 @@ async function drawB50Image(data, r, S) {
     CW = (W - PAD * 2 - GAP * (COLS - 1)) / COLS,
     CH = Math.round(CW * 0.72),
     VER = 22,
-    HEAD = 170,
+    HEAD = 104,
     SEC = 52;
   const nNew = Math.ceil(r.b15.length / COLS),
     nOld = Math.ceil(r.b35.length / COLS),
@@ -525,7 +555,8 @@ async function drawB50Image(data, r, S) {
   cv.width = W * k;
   cv.height = H * k;
   ctx.scale(k, k);
-  const imgs = new Map();
+  const imgs = new Map(),
+    plateImg = await loadImg(ratingPlate(data.rating || r.total));
   await Promise.all(
     [...new Set([...r.b15, ...r.b35].map(x => x.img).filter(Boolean))].map(async n =>
       imgs.set(n, await loadImg(COVER + n)),
@@ -540,53 +571,45 @@ async function drawB50Image(data, r, S) {
   // 標頭：名字、日期、Rating 牌
   const rating = data.rating || r.total,
     when = new Date(data.at).toLocaleString('zh-TW', { hour12: false }),
-    vers = S.new.join(' ／ ');
+    vers = newVersOf(data, S).join(' ／ ');
   ctx.fillStyle = '#7a7690';
   ctx.font = font(16, 500);
-  ctx.fillText(`${when} · 國際版 · 新曲 ${vers}`, PAD, PAD + 18);
+  ctx.fillText(`${when} · ${regName(data)} · 新曲 ${vers}`, PAD, PAD + 18);
   ctx.fillStyle = '#1c1b2b';
   ctx.font = font(44, 800);
   ctx.fillText(fitText(ctx, data.name, W - PAD * 2 - 300), PAD, PAD + 72);
-  const px = W - PAD - 260,
-    py = PAD + 8;
-  const plate = ctx.createLinearGradient(px, py, px + 260, py + 84);
-  ['#ff6fb5', '#ffd23f', '#5fe3a1', '#5fb8ff', '#b07cff'].forEach((c, i) =>
-    plate.addColorStop(i / 4, c),
-  );
-  roundRect(ctx, px, py, 260, 84, 14);
-  ctx.fillStyle = plate;
-  ctx.fill();
-  roundRect(ctx, px + 8, py + 8, 244, 68, 10);
-  ctx.fillStyle = '#2a1f3d';
-  ctx.fill();
-  ctx.fillStyle = '#ffe680';
-  ctx.font = font(48, 900);
+  // 官方 Rating 框：底圖 296×86，右邊 5 格數字槽（槽中心 x 如下、y≈42），數字靠右填
+  const px = W - PAD - 296,
+    py = PAD + 4;
+  if (plateImg) ctx.drawImage(plateImg, px, py, 296, 86);
+  else {
+    roundRect(ctx, px + 120, py + 15, 164, 54, 8);
+    ctx.fillStyle = '#2a2a2a';
+    ctx.fill();
+  }
+  ctx.font = font(38, 900);
   ctx.textAlign = 'center';
-  ctx.fillText(String(rating), px + 130, py + 60);
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff';
+  ctx.shadowColor = 'rgba(0,0,0,.6)';
+  ctx.shadowBlur = 3;
+  String(rating)
+    .slice(-5)
+    .padStart(5, ' ')
+    .split('')
+    .forEach((d, i) => d !== ' ' && ctx.fillText(d, px + [140, 171, 202, 233, 264][i], py + 44));
+  ctx.shadowBlur = 0;
+  ctx.shadowColor = 'transparent';
   ctx.textAlign = 'left';
-  // 統計列
+  ctx.textBaseline = 'alphabetic';
   const avg = a => (a.length ? a.reduce((t, x) => t + x.ra, 0) / a.length : 0);
-  const stats = [
-    ['B50 合計', String(r.total)],
-    ['新曲 B15', String(r.new15)],
-    ['舊曲 B35', String(r.old35)],
-    ['來源', data.src === 'friend' ? '好友代碼代抓' : '書籤工具'],
-  ];
-  stats.forEach(([l, v], i) => {
-    const x = PAD + i * 200;
-    ctx.fillStyle = '#7a7690';
-    ctx.font = font(14, 500);
-    ctx.fillText(l, x, PAD + 118);
-    ctx.fillStyle = '#1c1b2b';
-    ctx.font = font(24, 800);
-    ctx.fillText(v, x, PAD + 148);
-  });
   let y = PAD + HEAD;
-  const section = (title, rows) => {
+  // 區塊標題：名稱（Rating 總和），右邊是平均
+  const section = (title, rows, sum) => {
     const a = avg(rows);
     ctx.fillStyle = '#1c1b2b';
     ctx.font = font(26, 900);
-    ctx.fillText(title, PAD, y + 32);
+    ctx.fillText(`${title} (${sum})`, PAD, y + 32);
     ctx.fillStyle = '#7a7690';
     ctx.font = font(15, 600);
     ctx.textAlign = 'right';
@@ -594,7 +617,7 @@ async function drawB50Image(data, r, S) {
     ctx.textAlign = 'left';
     y += SEC;
   };
-  const card = (x, cy, row, showVer) => {
+  const card = (x, cy, row, no, showVer) => {
     const color = DIFF_COLORS[row.diff];
     ctx.save();
     roundRect(ctx, x, cy, CW, CH, 10);
@@ -621,18 +644,30 @@ async function drawB50Image(data, r, S) {
     ctx.font = font(24, 900);
     ctx.textAlign = 'right';
     ctx.fillText(String(row.ra), x + CW - 8, cy + 26);
-    // 左上：FC／AP
+    // 單曲 Rating 下方：FC／AP，靠右對齊
     if (row.fc) {
-      ctx.textAlign = 'left';
       ctx.font = font(12, 900);
       const t = FC_LABEL[row.fc] || '',
-        tw = ctx.measureText(t).width + 12;
-      ctx.fillStyle = /^ap/.test(row.fc) ? '#ffd23f' : '#3fdd90';
-      roundRect(ctx, x + 6, cy + 6, tw, 20, 10);
+        tw = ctx.measureText(t).width + 12,
+        [fcBg, fcFg, fcLine] = /^ap/.test(row.fc) ? AP_COLOR : FC_COLOR;
+      ctx.fillStyle = fcBg;
+      roundRect(ctx, x + CW - 7 - tw, cy + 41, tw, 20, 10);
       ctx.fill();
-      ctx.fillStyle = '#1c1b2b';
-      ctx.fillText(t, x + 12, cy + 20);
+      ctx.strokeStyle = fcLine;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = fcFg;
+      ctx.fillText(t, x + CW - 13, cy + 55);
     }
+    // 左上：在 NEW／OLD 裡的名次
+    ctx.textAlign = 'left';
+    ctx.font = font(14, 900);
+    const tag = '#' + no;
+    ctx.fillStyle = 'rgba(10,8,20,.72)';
+    roundRect(ctx, x + 6, cy + 6, ctx.measureText(tag).width + 14, 22, 8);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.fillText(tag, x + 13, cy + 22);
     // 下方：定數、達成率、評級、歌名、DX／ST
     const rank = rankOf(row.ach);
     ctx.textAlign = 'left';
@@ -659,14 +694,15 @@ async function drawB50Image(data, r, S) {
     roundRect(ctx, x + 1.5, cy + 1.5, CW - 3, CH - 3, 9);
     ctx.stroke();
     if (showVer) {
-      const v = S.vers.find(z => z[0] === row.s[2]);
-      ctx.fillStyle = '#ffd6ec';
+      const v = S.vers.find(z => z[0] === row.ver);
+      const [verBg, verFg] = VER_COLOR[row.ver] || VER_COLOR_DEFAULT;
+      ctx.fillStyle = verBg;
       roundRect(ctx, x, cy + CH + 3, CW, VER - 5, 6);
       ctx.fill();
-      ctx.fillStyle = '#c2185b';
+      ctx.fillStyle = verFg;
       ctx.font = font(12, 800);
       ctx.textAlign = 'center';
-      ctx.fillText(v ? v[0] : row.s[2], x + CW / 2, cy + CH + 15);
+      ctx.fillText(v ? v[0] : row.ver, x + CW / 2, cy + CH + 15);
       ctx.textAlign = 'left';
     }
   };
@@ -676,14 +712,15 @@ async function drawB50Image(data, r, S) {
         PAD + (i % COLS) * (CW + GAP),
         y + Math.floor(i / COLS) * (CH + GAP + (showVer ? VER : 0)),
         row,
+        i + 1,
         showVer,
       );
     });
     y += Math.ceil(rows.length / COLS) * (CH + GAP + (showVer ? VER : 0));
   };
-  section('NEW', r.b15);
+  section('NEW', r.b15, r.new15);
   grid(r.b15, true);
-  section('OTHERS', r.b35);
+  section('OLD', r.b35, r.old35);
   grid(r.b35, false);
   ctx.fillStyle = '#9a96b0';
   ctx.font = font(13, 500);
