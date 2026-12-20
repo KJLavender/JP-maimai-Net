@@ -358,7 +358,7 @@ with sync_playwright() as p:
     theme.click()
     dark = bg()
     page.reload(wait_until="networkidle")
-    check("外觀：預設淺色，可切換深色並記住", light == "rgb(244, 245, 250)" and dark != light and bg() == dark,
+    check("外觀：預設淺色，可切換深色並記住", light == "rgb(233, 236, 243)" and dark != light and bg() == dark,
           f"{light} → {dark}")
     page.locator("#setbtn").click()
     check("設定：深色模式開關記住狀態", theme.is_checked())
