@@ -32,7 +32,7 @@ Visit tracking:
 
 maimai DX:
 
-- B50: when signed in, you enter your friend code, accept the bot's friend request and press a button to fetch your scores. Or you run a bookmarklet on maimai DX NET (International) while logged in. Either way the site computes your Best 35 + New 15 with chart constants. Your SEGA password never passes through this site. Scores stay in your browser, and sync to your account if you are signed in.
+- B50: when signed in, you enter your friend code, accept the bot's friend request and press a button to fetch your scores. Or you run a bookmarklet on maimai DX NET (International) while logged in. Either way the site computes your Best 35 + New 15 with chart constants. Your SEGA password never passes through this site. Scores stay in your browser, and sync to your account if you are signed in. You can keep several players: each one gets a card at the top of the page, and clicking a card switches the B50, suggestions, goals and Rating history to that player. Players are told apart by friend code, so a renamed player is still the same player.
 - Score-push suggestions: charts close to the next rank that would raise your rating the most.
 - Target rating plan: for example "push these 5 charts to reach 15000", easiest first.
 - Compare with a friend through a share link. There is no server involved; the link carries your top 300 scores.
@@ -124,7 +124,7 @@ The Firebase web config ships in the page, so it is not a secret. Access is cont
 
 ## Fetching B50 by friend code
 
-A signed-in user enters their friend code on the maimai page and presses three buttons in order: send friend request, I accepted, update B50. Each press writes a job to Firestore `jobs/{uid}`. The rules allow only queued jobs, at most one per 10 minutes for score fetching and one per minute for friend requests. `otogo_worker.py` from the [maimai-dc-bot](https://github.com/KJLavender/maimai-dc-bot) repo runs on the bot's server, does the job with the bot's maimai DX NET account, and writes the scores to `users/{uid}/mai/b50`. That repo's README explains how to set it up.
+A signed-in user enters their friend code on the maimai page and presses three buttons in order: send friend request, I accepted, update B50. Each press writes a job to Firestore `jobs/{uid}`. The rules allow only queued jobs, at most one per 10 minutes for score fetching and one per minute for friend requests. `otogo_worker.py` from the [maimai-dc-bot](https://github.com/KJLavender/maimai-dc-bot) repo runs on the bot's server, does the job with the bot's maimai DX NET account, and writes the scores to `users/{uid}/mai/b50`. The site then files them under the player with that friend code (`users/{uid}/mai/p_{code}`, one document per player) and deletes `mai/b50`. That repo's README explains how to set it up.
 
 ## Data API
 
