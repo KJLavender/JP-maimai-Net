@@ -226,6 +226,10 @@ function clearLocalRecords() {
     'syncDirty',
     'syncAt',
     'mai',
+    'maiP',
+    'maiCur',
+    'maiCode',
+    'maiGoals',
     'maiList',
     'maiListT',
     'maiListDirty',
@@ -263,8 +267,10 @@ async function deleteAccount() {
   try {
     const { auth, fs, A, db } = acct.fb;
     clearTimeout(acct.timer);
-    await fs.deleteDoc(fs.doc(db, 'users', acct.user.uid, 'mai', 'b50'));
-    await fs.deleteDoc(fs.doc(db, 'users', acct.user.uid, 'mai', 'list'));
+    // mai/ 底下：每個玩家的成績、代抓收件匣、我的清單
+    const ms = await fs.getDocs(fs.collection(db, 'users', acct.user.uid, 'mai'));
+    for (const id of new Set(['b50', 'list', ...ms.docs.map(d => d.id)]))
+      await fs.deleteDoc(fs.doc(db, 'users', acct.user.uid, 'mai', id));
     await fs.deleteDoc(fs.doc(db, 'jobs', acct.user.uid)).catch(() => {}); // 剛送出的工作要等冷卻時間才能刪
     await fs.deleteDoc(fs.doc(db, 'board', acct.user.uid));
     LS.set('boardOn', '');
@@ -278,25 +284,74 @@ async function deleteAccount() {
   }
 }
 
-/* ---- 🎵 B50 成績：另存一份文件 users/{uid}/mai/b50，內容存成 JSON 字串（Firestore 不能存陣列裡的陣列） ---- */
-const maiRef = () => acct.fb.fs.doc(acct.fb.db, 'users', acct.user.uid, 'mai', 'b50');
+/* ---- 🎵 B50 成績：每個玩家一份文件 users/{uid}/mai/p_{代號}（代號見 b50.js），內容存成 JSON 字串
+   （Firestore 不能存陣列裡的陣列）。移除玩家時改存 {gone:1}，別台裝置同步時才知道要刪。
+   mai/b50 是 mai-bot 代抓成績放的地方（舊版也把唯一的一份存在這裡）：讀到就歸給對應的玩家，然後刪掉。 ---- */
+const maiDoc = id => acct.fb.fs.doc(acct.fb.db, 'users', acct.user.uid, 'mai', id);
 async function saveMaiCloud(data) {
-  if (!acct.user) return;
+  if (!acct.user || !hasScores(data)) return false;
   try {
-    await acct.fb.fs.setDoc(maiRef(), { at: data.at, data: JSON.stringify(data) });
+    await acct.fb.fs.setDoc(maiDoc('p_' + playerKey(data)), {
+      at: data.at,
+      data: JSON.stringify(data),
+    });
+    return true;
   } catch (e) {
     toast('B50 上傳到帳號失敗：' + authMsg(e));
+    return false;
   }
+}
+async function removeMaiCloud(k) {
+  if (!acct.user) return;
+  try {
+    await acct.fb.fs.setDoc(maiDoc('p_' + k), { at: Date.now(), data: '{"gone":1}' });
+  } catch (_) {}
 }
 async function loadMaiCloud() {
   try {
-    const snap = await acct.fb.fs.getDoc(maiRef()),
-      local = LS.get('mai', null),
-      remote = snap.exists() ? snap.data() : null;
-    if (remote && (!local || remote.at > local.at)) {
-      LS.set('mai', JSON.parse(remote.data));
-      if (state.view === 'b50') render();
-    } else if (local && (!remote || local.at > remote.at)) saveMaiCloud(local);
+    const { fs, db } = acct.fb,
+      [snap, job] = await Promise.all([
+        fs.getDocs(fs.collection(db, 'users', acct.user.uid, 'mai')),
+        getMaiJob().catch(() => null),
+      ]),
+      P = players(),
+      remote = {},
+      ups = [];
+    let inbox = null;
+    snap.docs.forEach(d => {
+      if (d.id === 'b50') inbox = d.data();
+      else if (d.id.startsWith('p_')) remote[d.id.slice(2)] = d.data();
+    });
+    // 每個玩家比時間，新的那邊贏；還沒抓到成績的玩家只存在這台，不動
+    for (const k of new Set([...Object.keys(P), ...Object.keys(remote)])) {
+      const l = hasScores(P[k]) ? P[k] : null,
+        r = remote[k];
+      if (r && (!l || r.at > l.at)) {
+        const d = JSON.parse(r.data);
+        if (!d.gone) P[k] = d;
+        else if (l) delete P[k];
+      } else if (l && (!r || l.at > r.at)) ups.push(saveMaiCloud(l));
+    }
+    LS.set('maiP', P);
+    if (inbox) {
+      const d = JSON.parse(inbox.data);
+      // 機器人抓的（src:'friend'）屬於最近一次抓成績工作的好友代碼
+      if (!isCode(d.code) && d.src === 'friend' && job && job.type === 'b50' && isCode(job.code))
+        d.code = job.code;
+      adoptCode(d);
+      const k = playerKey(d),
+        have = players()[k],
+        gone = remote[k] && JSON.parse(remote[k].data).gone && remote[k].at >= d.at;
+      if (!gone && (!hasScores(have) || d.at > have.at)) {
+        putPlayer(d, !curKey());
+        ups.push(saveMaiCloud(d));
+      }
+      // 都存進玩家的文件後才刪收件匣，不然上傳失敗會掉資料
+      if ((await Promise.all(ups)).every(Boolean)) await fs.deleteDoc(maiDoc('b50'));
+    }
+    fixCur();
+    mai.totals = null;
+    if (state.view === 'b50') render();
   } catch (_) {}
 }
 

@@ -1384,6 +1384,83 @@ noscript {
   border-radius: 14px;
   padding: 14px 16px;
 }
+/* 👥 玩家卡片：每個玩家一張並排，選中的那張是完整的 .b50-head；放不下就左右滑 */
+.mai-players {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  scrollbar-width: thin;
+}
+/* 選中的玩家：維持原本 .b50-head 的橫排（.pcard 是直排小卡） */
+.mai-players .b50-head {
+  flex: 1 0 min(100%, 300px);
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  max-width: none;
+  padding: 14px 16px;
+}
+.pcard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 96px;
+  max-width: 160px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pcard:hover {
+  border-color: var(--cyan);
+}
+.pcard.on {
+  border: 2px solid var(--cyan);
+  cursor: default;
+}
+.pcard .pc-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pcard > b {
+  font-size: 1.2rem;
+  color: var(--amber);
+}
+.pcard small {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+.pcard.add {
+  align-items: center;
+  min-width: 72px;
+  font-size: 1.3rem;
+  color: var(--muted);
+  border-style: dashed;
+}
+.pc-del {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  padding: 2px 6px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.mai-players .b50-head .b50-total {
+  padding-right: 18px;
+}
 .b50-name {
   font-size: 1.15rem;
   font-weight: 800;

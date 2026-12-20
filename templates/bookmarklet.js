@@ -52,6 +52,19 @@
     if (!name) throw new Error('還沒登入 maimai DX NET，請先登入再按一次');
     const rating = parseInt((home.querySelector('.rating_block') || {}).textContent, 10) || 0;
 
+    // 好友代碼：音GO 用它分辨是哪個玩家（改名也認得）。讀不到也照樣匯入，之後再用名字對
+    let code = '';
+    try {
+      say('讀取好友代碼…');
+      const f = await get('friend/userFriendCode/');
+      const el = [...f.querySelectorAll('body *')].find(
+        e => !e.children.length && /^\d{13}$/.test(e.textContent.trim()),
+      );
+      code = el ? el.textContent.trim() : '';
+    } catch (_) {
+      code = '';
+    }
+
     const scores = [];
     for (let diff = 0; diff < DIFFS.length; diff++) {
       say(`讀取 ${DIFFS[diff]} 成績（${diff + 1}/${DIFFS.length}）…`);
@@ -98,6 +111,7 @@
 
     say(`讀到 ${scores.length} 個譜面，正在打開音GO…`);
     const payload = { v: 1, at: Date.now(), name: name.trim(), rating, reg, scores, new: fresh };
+    if (code) payload.code = code;
     location.href = `${SITE}/#view=b50&mai=${await gzip64(JSON.stringify(payload))}`;
   })().catch(e => {
     say(e.message);
