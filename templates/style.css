@@ -1,16 +1,19 @@
 :root {
-  --bg: #f4f5fa;
-  --surface: #ffffff;
-  --surface2: #eef0f7;
-  --line: #dfe2ee;
-  --text: #1c1b2b;
-  --muted: #646a82;
-  --cyan: #0b8ea3;
-  --magenta: #e5307e;
-  --green: #13895a;
-  --amber: #b36500;
-  --closed: #8a8fa6;
-  --hdr: rgba(255, 255, 255, 0.92);
+  --bg: #e9ecf3;
+  --surface: #f8f9fc;
+  --surface2: #e5e9f2;
+  --line: #cdd3e1;
+  --text: #252638;
+  --muted: #565d75;
+  --cyan: #006b7a;
+  --magenta: #bc195e;
+  --green: #096840;
+  --amber: #8a4e00;
+  --closed: #565c75;
+  --hdr: rgba(248, 249, 252, 0.94);
+  --search-border: #7b8196;
+  --loc-end: #b83274;
+  --hero-gradient: linear-gradient(90deg, #e5307e, #ff7ac1 55%, #0b8ea3);
   --shadow: 0 1px 3px rgba(28, 27, 43, 0.06), 0 6px 16px rgba(28, 27, 43, 0.06);
   --tint: rgba(28, 27, 43, 0.03);
   --f: system-ui, 'Hiragino Sans', 'Noto Sans CJK JP', 'Yu Gothic UI', 'Meiryo', sans-serif;
@@ -32,6 +35,9 @@
   --hdr: rgba(20, 18, 48, 0.92);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
   --tint: rgba(255, 255, 255, 0.03);
+  --search-border: var(--line);
+  --loc-end: #ff7ac1;
+  --hero-gradient: linear-gradient(90deg, var(--magenta), #ff7ac1 55%, var(--cyan));
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -50,6 +56,9 @@
     --hdr: rgba(20, 18, 48, 0.92);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
     --tint: rgba(255, 255, 255, 0.03);
+    --search-border: var(--line);
+    --loc-end: #ff7ac1;
+    --hero-gradient: linear-gradient(90deg, var(--magenta), #ff7ac1 55%, var(--cyan));
     color-scheme: dark;
   }
 }
@@ -206,9 +215,13 @@ header {
   font-size: 1rem;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid var(--search-border);
   border-radius: 11px;
   outline: none;
+}
+#q:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
 }
 #q:focus {
   border-color: var(--cyan);
@@ -231,7 +244,7 @@ header {
   padding: 10px;
   border: none;
   border-radius: 11px;
-  background: linear-gradient(90deg, var(--magenta), #ff7ac1 55%, var(--cyan));
+  background: var(--hero-gradient);
   color: #0d0b1a;
   font-size: 0.88rem;
   font-weight: 800;
@@ -306,7 +319,7 @@ header {
   color: #04222a;
 }
 .chip.loc {
-  background: linear-gradient(90deg, var(--magenta), #ff7ac1);
+  background: linear-gradient(90deg, var(--magenta), var(--loc-end));
   color: #fff;
   border-color: transparent;
   font-weight: 700;
