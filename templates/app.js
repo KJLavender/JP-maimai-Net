@@ -801,7 +801,7 @@ function applyTheme() {
     dark = t ? t === 'dark' : darkMQ.matches;
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.getElementById('themebtn').setAttribute('aria-checked', String(dark));
-  document.querySelector('meta[name="theme-color"]').content = dark ? '#141230' : '#f4f5fa';
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#141230' : '#e9ecf3';
 }
 document.getElementById('themebtn').onclick = () => {
   LS.set('theme', document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
