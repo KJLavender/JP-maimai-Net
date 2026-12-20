@@ -135,7 +135,14 @@ function goalRowHTML(p, i) {
   </button>`;
 }
 function goalHTML(r) {
-  const g = (mai.goal = mai.goal || { target: 0, cap: 100, gap: 1, ...LS.get('maiGoal', {}) });
+  // 目標每個玩家各記一份（maimai:maiGoals）；舊版只有一份 maiGoal，當成預設值
+  const g = (mai.goal = mai.goal || {
+    target: 0,
+    cap: 100,
+    gap: 1,
+    ...LS.get('maiGoal', {}),
+    ...(LS.get('maiGoals', {})[curKey()] || {}),
+  });
   if (!g.target || g.target <= r.total) g.target = Math.ceil((r.total + 1) / 100) * 100;
   const p = goalPlan(r, g.target, g.cap, g.gap),
     ok = p.total >= g.target;
@@ -155,7 +162,7 @@ function goalHTML(r) {
 function bindGoal(el, S) {
   const g = mai.goal,
     save = () => {
-      LS.set('maiGoal', g);
+      LS.set('maiGoals', { ...LS.get('maiGoals', {}), [curKey()]: g });
       renderB50(el, S);
     },
     t = el.querySelector('#goal-t');
@@ -265,6 +272,102 @@ function bindGuide(el) {
     };
 }
 
+/* ---- 👥 多個玩家：一個瀏覽器／帳號可以存好幾個玩家的成績，用好友代碼分辨（改名也還是同一個人）。
+   maimai:maiP = {代號: 成績}；maimai:maiCur = 目前選的代號（'' = 正在新增玩家）；
+   maimai:mai = 目前玩家的成績，其他畫面（定數表、比較）都讀這份。
+   代號是 13 位好友代碼；書籤工具讀不到好友代碼時，暫用「u＋版本與名字的雜湊」，之後拿到代碼會自動換過去。
+   還沒抓到成績、只送了好友申請的玩家是 {code, at:0, pending:1}，只存在這台。 */
+const isCode = c => typeof c === 'string' && /^\d{13}$/.test(c);
+function hashStr(s) {
+  let h = 2166136261;
+  for (const ch of s) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
+  return (h >>> 0).toString(36);
+}
+const nameKey = d => 'u' + hashStr((d.reg || 'intl') + '|' + d.name);
+const playerKey = d => (isCode(d.code) ? d.code : nameKey(d));
+function players() {
+  let P = LS.get('maiP', null);
+  if (!P) {
+    // 舊版只存一個玩家：搬過來。機器人代抓的成績（src:'friend'）才確定是 maiCode 那個人的
+    P = {};
+    const d = LS.get('mai', null),
+      code = LS.get('maiCode', '');
+    if (d) {
+      if (!d.code && d.src === 'friend' && isCode(code)) d.code = code;
+      P[playerKey(d)] = d;
+      LS.set('maiCur', playerKey(d));
+    }
+    LS.set('maiP', P);
+  }
+  return P;
+}
+const curKey = () => (players(), LS.get('maiCur', '') || '');
+const hasScores = d => !!d && !d.pending && Array.isArray(d.scores);
+function setCur(k) {
+  const d = players()[k];
+  LS.set('maiCur', k);
+  LS.set('mai', hasScores(d) ? d : null);
+  mai.goal = null; // 目標每個玩家各自記
+  mai.changeCode = false;
+}
+// 還沒選過玩家（新裝置）或選的玩家不見了（被刪掉）：改選第一個。'' 是「正在新增玩家」，不動
+function fixCur() {
+  const P = players(),
+    k = LS.get('maiCur', null),
+    first = Object.keys(P)[0];
+  if (k == null || (k && !P[k])) {
+    if (first) setCur(first);
+    else {
+      LS.set('maiCur', null);
+      LS.set('mai', null);
+    }
+  } else setCur(k);
+}
+// 兩份 Rating 紀錄合併（同一個時間點只留一筆）
+function mergeHist(a, b) {
+  const m = new Map();
+  for (const x of [...(a || []), ...(b || [])]) m.set(x[0], x);
+  return [...m.values()].sort((x, y) => x[0] - y[0]).slice(-200);
+}
+// 存一個玩家的成績；select：存完切到這個玩家。回傳代號
+// 這次沒讀到好友代碼，但已經有同版本、同名字、有代碼的玩家：當成同一個人
+function adoptCode(data) {
+  if (isCode(data.code)) return;
+  const same = Object.values(players()).find(
+    d => isCode(d.code) && hasScores(d) && d.name === data.name && isJp(d) === isJp(data),
+  );
+  if (same) data.code = same.code;
+}
+function putPlayer(data, select) {
+  adoptCode(data);
+  const P = players(),
+    k = playerKey(data),
+    u = isCode(data.code) ? nameKey(data) : null,
+    old = hasScores(P[k]) ? P[k] : u && P[u];
+  data.hist = mergeHist(old && old.hist, data.hist);
+  if (data.rating && !data.hist.some(x => x[0] === data.at))
+    data.hist = mergeHist(data.hist, [[data.at, data.rating]]);
+  // 之前沒有好友代碼的同一個人（同版本、同名字）：這次拿到代碼了，換成用代碼當代號
+  if (u && P[u]) {
+    delete P[u];
+    if (curKey() === u) select = true;
+    removeMaiCloud(u);
+  }
+  P[k] = data;
+  LS.set('maiP', P);
+  if (select || curKey() === k) setCur(k);
+  return k;
+}
+function removePlayer(k) {
+  const P = players();
+  delete P[k];
+  LS.set('maiP', P);
+  removeMaiCloud(k);
+  fixCur();
+}
+// 卡片上的名字：還沒抓到成績的顯示好友代碼後 4 碼
+const playerName = d => (hasScores(d) ? d.name : `好友代碼 …${String(d.code || '').slice(-4)}`);
+
 /* ---- 🤝 好友代碼代抓：送好友申請 → 使用者在官網接受 → 按按鈕抓成績（工作由 mai-bot 的 otogo_worker.py 做） ---- */
 const JOB_BUSY = ['queued', 'running'];
 const JOB_WAIT = { b50: 10, friend: 1 }; // 同一個帳號兩次工作之間要隔幾分鐘（firestore.rules 也有擋）
@@ -278,8 +381,12 @@ function friendInner() {
       ? '<p class="cq-hint">登入狀態載入中…</p>'
       : `<p class="cq-hint">登入音GO 後輸入好友代碼，音GO 的機器人加你好友就能幫你抓成績，不用書籤。</p>
         <button class="btn" id="mf-login">👤 登入</button>`;
-  const j = mai.job;
-  if (j === undefined) return '<p class="cq-hint">載入中…</p>';
+  const all = mai.job;
+  if (all === undefined) return '<p class="cq-hint">載入中…</p>';
+  // 工作單每個帳號只有一份：只有代碼是目前玩家的，才算這個玩家的工作
+  const p = players()[curKey()],
+    code = p && isCode(p.code) ? p.code : '',
+    j = all && code && all.code === code ? all : null;
   const msg =
     j && j.msg ? `<p class="mf-msg${j.status === 'error' ? ' err' : ''}">${esc(j.msg)}</p>` : '';
   if (jobStale(j))
@@ -293,21 +400,32 @@ function friendInner() {
           ? '⏳ 正在送出好友申請…'
           : '⏳ 正在抓成績（約 1～2 分鐘）…'
     }</p><p class="cq-hint">可以先去看別的，好了會自動更新。</p>`;
-  const left = jobLeft(j),
-    wait = left > 0 ? ` disabled title="${Math.ceil(left / 60000)} 分鐘後可以再按"` : '',
-    waitHint =
-      left > 0 ? `<small class="mf-wait">${Math.ceil(left / 60000)} 分鐘後可以再按</small>` : '',
-    change = '<button class="btn ghost small" id="mf-change">換好友代碼</button>';
-  // 還沒綁好友代碼：輸入代碼、送好友申請
-  if (!j || mai.changeCode || (j.type === 'friend' && j.status === 'error'))
-    return `${msg}<p class="cq-hint">好友代碼在 maimai DX NET 的「好友」→「好友代碼」，13 位數字。</p>
-      <div class="mf-row"><input id="mf-code" class="mai-input" inputmode="numeric" maxlength="16" placeholder="好友代碼（13 位數字）" value="${esc(LS.get('maiCode', ''))}">
+  // 另一個玩家的工作還沒做完：做完才能送下一個（firestore.rules 也有擋）
+  const other = !!all && !j && JOB_BUSY.includes(all.status) && !jobStale(all),
+    left = jobLeft(all),
+    wait = other
+      ? ' disabled title="另一個玩家的工作做完才能再送"'
+      : left > 0
+        ? ` disabled title="${Math.ceil(left / 60000)} 分鐘後可以再按"`
+        : '',
+    waitHint = other
+      ? `<small class="mf-wait">⏳ 正在處理好友代碼 …${esc(String(all.code).slice(-4))}，做完才能再送</small>`
+      : left > 0
+        ? `<small class="mf-wait">${Math.ceil(left / 60000)} 分鐘後可以再按</small>`
+        : '',
+    again = '<button class="btn ghost small" id="mf-change">重新送好友申請</button>';
+  // 還沒有好友代碼、還沒抓到成績，或好友申請失敗：輸入代碼、送好友申請
+  if (!code || mai.changeCode || (j ? j.type === 'friend' && j.status === 'error' : p.pending))
+    return `${msg}<p class="cq-hint">好友代碼在 maimai DX NET 的「好友」→「好友代碼」，13 位數字。${
+      hasScores(p) && !code ? '送出後這個玩家就會用這組代碼記住。' : ''
+    }</p>
+      <div class="mf-row"><input id="mf-code" class="mai-input" inputmode="numeric" maxlength="16" placeholder="好友代碼（13 位數字）" value="${esc(code)}">
       <button class="btn" id="mf-friend"${wait}>🤝 送出好友申請</button></div>${waitHint}`;
   // 送出了、等使用者在官網接受
-  if (j.type === 'friend' && j.status === 'sent')
-    return `${msg}<div class="mf-row"><button class="btn" id="mf-b50"${wait}>✅ 我接受了，抓成績</button>${change}</div>${waitHint}`;
-  return `${msg}<div class="mf-row"><button class="btn" id="mf-b50"${wait}>🔄 更新 B50</button>${change}</div>${waitHint}
-    <p class="cq-hint">好友代碼 ${esc(j.code)}</p>`;
+  if (j && j.type === 'friend' && j.status === 'sent')
+    return `${msg}<div class="mf-row"><button class="btn" id="mf-b50"${wait}>✅ 我接受了，抓成績</button>${again}</div>${waitHint}`;
+  return `${msg}<div class="mf-row"><button class="btn" id="mf-b50"${wait}>🔄 更新 B50</button>${again}</div>${waitHint}
+    <p class="cq-hint">好友代碼 ${esc(code)}</p>`;
 }
 const friendHTML = () =>
   acctEnabled()
@@ -341,7 +459,7 @@ function bindFriend() {
       if (code.length !== 13) return toast('好友代碼是 13 位數字');
       sendJob('friend', code);
     };
-  if ($('mf-b50')) $('mf-b50').onclick = () => sendJob('b50', mai.job.code);
+  if ($('mf-b50')) $('mf-b50').onclick = () => sendJob('b50', players()[curKey()].code);
   // 切回這頁時還在等的工作：確定有在追（之前的追蹤可能因為 15 分鐘到了而停掉）
   if (mai.job && JOB_BUSY.includes(mai.job.status) && !mai.watching) watchJob();
   // 第一次顯示：讀一次目前的工作狀態
@@ -367,11 +485,33 @@ async function sendJob(type, code) {
       e && e.code === 'permission-denied' ? '按太快了，請過幾分鐘再試' : '送出失敗：' + authMsg(e),
     );
   }
-  LS.set('maiCode', code);
-  mai.changeCode = false;
   mai.job = { type, code, status: 'queued', at: Date.now() };
-  paintFriend();
+  if (type === 'friend') bindCode(code);
+  mai.changeCode = false;
+  if (state.view === 'b50') render();
+  else paintFriend();
   watchJob();
+}
+// 送出好友申請時：目前玩家還沒有代碼就綁上這組；是別組代碼（或正在新增玩家）就多一個玩家
+function bindCode(code) {
+  const P = players(),
+    k = curKey(),
+    p = P[k];
+  if (p && p.code === code) return;
+  if (P[code]) return setCur(code);
+  if (hasScores(p) && !isCode(p.code)) {
+    p.code = code;
+    delete P[k];
+    P[code] = p;
+    LS.set('maiP', P);
+    setCur(code);
+    saveMaiCloud(p);
+    removeMaiCloud(k);
+    return;
+  }
+  P[code] = { code, at: 0, pending: 1 };
+  LS.set('maiP', P);
+  setCur(code);
 }
 // 每幾秒看一次工作做完了沒（最多等 15 分鐘）；一次讀取失敗（斷網、分頁在背景）不會讓它停掉
 async function watchJob() {
@@ -416,13 +556,80 @@ const B50_MODES = [
   ['vs', '🆚 比較'],
   ['log', '📉 Rating 紀錄'],
 ];
+// 👥 玩家卡片：每個玩家一張並排，點了切換；目前選的那張是完整的（head），最後一張「＋」新增玩家
+const delBtn =
+  '<button class="pc-del" id="mp-del" title="移除這個玩家" aria-label="移除這個玩家">✕</button>';
+function playerTotal(d, S) {
+  const c = (mai.totals = mai.totals || {}),
+    k = playerKey(d) + '@' + d.at;
+  return c[k] != null ? c[k] : (c[k] = computeB50(d, S).total);
+}
+function playersHTML(S, head) {
+  const P = players(),
+    k = curKey(),
+    keys = Object.keys(P);
+  if (!keys.length) return head || '';
+  const cards = keys.map(x => {
+    if (x === k && head) return head;
+    const d = P[x],
+      on = x === k;
+    return `<div class="pcard${on ? ' on' : ''}" data-k="${esc(x)}" role="button" tabindex="0">
+      <span class="pc-name">${esc(playerName(d))}</span><b>${hasScores(d) ? playerTotal(d, S) : '—'}</b>
+      <small>${hasScores(d) ? regName(d) : '等待抓成績'}</small>${on ? delBtn : ''}</div>`;
+  });
+  return `<div class="mai-players">${cards.join('')}<button class="pcard add${k ? '' : ' on'}" id="mp-add" title="新增玩家">＋<small>新增玩家</small></button></div>`;
+}
+function bindPlayers(el, S) {
+  // 重畫後卡片列會回到最左邊：捲到選中的那張（手機上放不下時）
+  const on = el.querySelector('.mai-players .pcard.on'),
+    row = on && on.parentElement;
+  if (row && row.scrollWidth > row.clientWidth)
+    row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+  el.querySelectorAll('.pcard[data-k]:not(.on)').forEach(c => {
+    const go = () => {
+      setCur(c.dataset.k);
+      renderB50(el, S);
+    };
+    c.onclick = go;
+    c.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), go());
+  });
+  const add = el.querySelector('#mp-add');
+  if (add)
+    add.onclick = () => {
+      setCur('');
+      renderB50(el, S);
+    };
+  const del = el.querySelector('#mp-del');
+  if (del)
+    del.onclick = e => {
+      e.stopPropagation();
+      const k = curKey();
+      if (
+        !confirm(
+          `要移除「${playerName(players()[k])}」嗎？${acct.user ? '帳號裡的這份成績也會一起刪掉。' : ''}`,
+        )
+      )
+        return;
+      removePlayer(k);
+      renderB50(el, S);
+    };
+}
 function renderB50(el, S) {
   const data = LS.get('mai', null);
   if (!data) {
-    const vs = LS.get('maiVs', []);
-    el.innerHTML = `<div class="b50-empty">還沒有成績。用好友代碼讓音GO 幫你抓，或用書籤工具從 maimai DX NET 匯入，就能看到你的 B50。</div>
+    const vs = LS.get('maiVs', []),
+      k = curKey(),
+      many = Object.keys(players()).length;
+    el.innerHTML = `${playersHTML(S)}<div class="b50-empty">${
+      k
+        ? '這個玩家還沒有成績。在官網接受音GO 的好友申請後，按「我接受了，抓成績」。'
+        : many
+          ? '新增玩家：用好友代碼讓音GO 幫忙抓，或用那個帳號登入 maimai DX NET 後按書籤工具匯入。'
+          : '還沒有成績。用好友代碼讓音GO 幫你抓，或用書籤工具從 maimai DX NET 匯入，就能看到你的 B50。'
+    }</div>
       ${vs.length ? `<p class="mf-msg">🆚 已收到 ${esc(vs[0].name)} 的成績，匯入你自己的成績後就能並排比較。</p>` : ''}
-      ${friendHTML()}${guideHTML(!acct.user)}`;
+      ${friendHTML()}${guideHTML(!acct.user || (!k && many))}`;
+    bindPlayers(el, S);
     bindGuide(el);
     bindFriend();
     return;
@@ -448,10 +655,15 @@ function renderB50(el, S) {
       <h3 class="b50-h">新曲 B15 <small>${r.b15.length} 首</small></h3>${r.b15.map(b50RowHTML).join('')}
       <h3 class="b50-h">舊曲 B35 <small>${r.b35.length} 首</small></h3>${r.b35.map(b50RowHTML).join('')}`;
   el.innerHTML = `
-    <div class="b50-head">
+    ${playersHTML(
+      S,
+      `<div class="b50-head pcard on" data-k="${esc(curKey())}">
       <div><div class="b50-name">${esc(data.name)}</div><small>${regName(data)} · 官網 Rating ${data.rating || '—'} · 更新於 ${esc(when)}</small></div>
-      <div class="b50-total"><b>${r.total}</b><small>舊曲 ${r.old35} ＋ 新曲 ${r.new15}</small></div>
-    </div>
+      <div class="b50-total"><b>${r.total}</b><small>舊曲 ${r.old35} ＋ 新曲 ${r.new15}</small></div>${
+        Object.keys(players()).length ? delBtn : ''
+      }
+    </div>`,
+    )}
     ${acct.user ? friendHTML() : ''}
     <div class="chips mai-modes">${B50_MODES.map(
       ([m, n]) =>
@@ -475,6 +687,7 @@ function renderB50(el, S) {
       }),
   );
   el.querySelector('#b50-img').onclick = () => openB50Image(data, r, S);
+  bindPlayers(el, S);
   bindCharts(el);
   bindGuide(el);
   bindFriend();
@@ -754,13 +967,9 @@ async function openB50Image(data, r, S) {
       });
 }
 
-// 存新成績：順便記一筆 Rating 紀錄（同一次更新不重複記）
+// 存新成績（書籤工具匯入）：放進對應的玩家、切過去，順便記一筆 Rating 紀錄（同一次更新不重複記）
 function saveMai(data) {
-  const old = LS.get('mai', null),
-    hist = (data.hist || (old && old.hist) || []).slice();
-  if (data.rating && !hist.some(x => x[0] === data.at)) hist.push([data.at, data.rating]);
-  data.hist = hist.sort((a, b) => a[0] - b[0]).slice(-200);
-  LS.set('mai', data);
+  putPlayer(data, true);
   saveMaiCloud(data);
 }
 
@@ -777,13 +986,14 @@ addEventListener('DOMContentLoaded', async () => {
   try {
     data = JSON.parse(await gunzip64(MAI_IMPORT));
     if (!Array.isArray(data.scores) || typeof data.name !== 'string') throw 0;
+    if (data.code != null && !isCode(data.code)) delete data.code;
   } catch (_) {
     return toast('成績資料格式不對，請在 maimai DX NET 重新按一次書籤');
   }
-  // 網址可能是別人傳來的連結：先問過再覆蓋
+  // 網址可能是別人傳來的連結：先問過再存
   if (
     !confirm(
-      `要匯入「${data.name}」的 ${data.scores.length} 個成績嗎？（官網 Rating ${data.rating}）`,
+      `要匯入「${data.name}」的 ${data.scores.length} 個成績嗎？（官網 Rating ${data.rating}）\n已經有這個玩家會更新，沒有的話會新增一個玩家。`,
     )
   )
     return;

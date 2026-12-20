@@ -450,6 +450,11 @@ export const getDocs = async q => {
             return route.fulfill(body=json.dumps(cloud.get(path)), content_type="application/json", headers=CORS)
         if path != own and not path.startswith(own + "/") and path != job and path != bd:
             return route.fulfill(status=403, body="{}", headers=CORS)
+        # 自己帳號底下的子集合（例：users/<uid>/mai）可以列出來
+        if q["op"] == "list":
+            rows = [(k[len(path) + 1:], v) for k, v in cloud.items()
+                    if k.startswith(path + "/") and "/" not in k[len(path) + 1:]]
+            return route.fulfill(body=json.dumps(rows), content_type="application/json", headers=CORS)
         # firestore.rules：工作還在排隊／進行中不能再送
         if path == job and q["op"] == "set" and (cloud.get(job) or {}).get("status") in ("queued", "running"):
             return route.fulfill(status=403, body="{}", headers=CORS)
@@ -493,7 +498,8 @@ export const getDocs = async q => {
           user_btn(A))
     check("同步：登入前的紀錄會上傳到帳號", cloud_on() == [ids[0]], str(cloud_on()))
     A.evaluate("()=>saveMaiCloud({v:1,at:5,name:'雲端玩家',rating:1,scores:[],new:null})")
-    check("B50：登入中成績會另存到帳號", "雲端玩家" in (cloud.get("users/g1/mai/b50") or {}).get("data", ""))
+    check("B50：登入中成績會另存到帳號（每個玩家一份 mai/p_…）",
+          any(k.startswith("users/g1/mai/p_") and "雲端玩家" in v.get("data", "") for k, v in cloud.items()))
     B = device()
     B.evaluate("()=>toggleVisited(1)")
     B.locator("#sync-login").click()   # 制霸頁的登入按鈕
@@ -691,6 +697,11 @@ export const getDocs = async q => {
     D.wait_for_function("()=>(document.querySelector('#b50 .b50-name')||{}).textContent==='好友代抓'", timeout=8000)
     check("代抓：做完會自動拿到成績、標明是代抓的", "代抓" in D.locator("#b50").inner_text()
           and D.evaluate("()=>JSON.parse(localStorage.getItem('maimai:mai')).src") == "friend")
+    D.wait_for_timeout(500)
+    check("代抓：成績歸給送出工作的好友代碼，收件匣 mai/b50 用完就刪",
+          "好友代抓" in (cloud.get("users/g1/mai/p_1234567890123") or {}).get("data", "")
+          and "users/g1/mai/b50" not in cloud
+          and D.evaluate("()=>localStorage.getItem('maimai:maiCur')") == '"1234567890123"', str(sorted(cloud)))
     D.wait_for_selector("#mf-b50")
     check("代抓：剛更新完「更新 B50」要等冷卻時間", "更新 B50" in D.locator("#mf-b50").inner_text()
           and D.locator("#mf-b50").is_disabled() and "分鐘後" in D.locator("#mai-friend").inner_text())
@@ -752,6 +763,8 @@ export const getDocs = async q => {
         q = dict(x.split("=", 1) for x in u.query.split("&") if "=" in x)
         if u.path.endswith("/home/"):
             body = '<div class="name_block">ＴＥＳＴＥＲ</div><div class="rating_block">12345</div>'
+        elif u.path.endswith("/friend/userFriendCode/"):
+            body = '<div class="basic_block"><div class="see_through_block">9876543210123</div><div>2026/12/20</div></div>'
         elif "musicGenre" in u.path:   # 只有 MASTER 有成績；另放一首沒打過的
             body = mai_html(plays + [(ok[-1], 0, "")]) if q.get("diff") == "3" else ""
         elif "musicVersion" in u.path:
@@ -809,6 +822,45 @@ export const getDocs = async q => {
     with open(os.path.join(SHOTS, "b50-image.png"), "wb") as f:
         f.write(base64.b64decode(page.locator("#b50img-pic").get_attribute("src").split(",", 1)[1]))
     page.locator("#b50img .dlg-x").click()
+
+    # ---------- 👥 多個玩家：用好友代碼分辨，點卡片切換 ----------
+    check("多玩家：書籤工具會讀好友代碼，玩家用代碼記",
+          page.evaluate("()=>[Object.keys(players()),LS.get('maiCur')]") == [["9876543210123"], "9876543210123"]
+          and page.locator("#b50 .pcard[data-k]").count() == 1 and page.locator("#mp-add").is_visible())
+    page.evaluate("""()=>{putPlayer({v:1,at:Date.now()-1000,name:'ＳＥＣＯＮＤ',rating:777,reg:'intl',code:'1111111111111',
+      scores:[],new:null},false);render()}""")
+    check("多玩家：新增的玩家並排一張卡片，目前的玩家不變",
+          page.locator("#b50 .pcard[data-k]").count() == 2 and page.locator("#b50 .b50-name").inner_text() == "ＴＥＳＴＥＲ")
+    page.locator("#b50 .pcard[data-k='1111111111111']").click()
+    check("多玩家：點卡片切換玩家，成績跟著換",
+          page.locator("#b50 .b50-name").inner_text() == "ＳＥＣＯＮＤ"
+          and page.evaluate("()=>LS.get('mai').name") == "ＳＥＣＯＮＤ"
+          and page.locator("#b50 .pcard.on[data-k='1111111111111']").count() == 1)
+    page.locator(".mai-modes .chip", has_text="Rating 紀錄").click()
+    check("多玩家：Rating 紀錄是各自的", "777" in page.locator("#b50").inner_text()
+          and "12345" not in page.locator("#b50").inner_text())
+    page.locator(".mai-modes .chip", has_text="B50").first.click()
+    page.locator("#b50 .pcard[data-k='9876543210123']").click()
+    page.evaluate("""()=>saveMai({v:1,at:Date.now(),name:'ＲＥＮＡＭＥＤ',rating:12400,reg:'intl',code:'9876543210123',
+      scores:LS.get('mai').scores,new:LS.get('mai').new})""")
+    check("多玩家：改名後用同一組好友代碼匯入，還是同一個人（紀錄接著記）",
+          page.evaluate("()=>[Object.keys(players()).length,players()['9876543210123'].name,"
+                        "players()['9876543210123'].hist.map(x=>x[1])]") == [2, "ＲＥＮＡＭＥＤ", [12345, 12400]])
+    page.evaluate("""()=>{saveMai({v:1,at:Date.now(),name:'ＲＥＮＡＭＥＤ',rating:12401,reg:'intl',
+      scores:LS.get('mai').scores,new:LS.get('mai').new});render()}""")
+    check("多玩家：沒讀到好友代碼時，同版本同名字的就當同一個人",
+          page.evaluate("()=>Object.keys(players()).sort()") == ["1111111111111", "9876543210123"])
+    page.locator("#b50 .pcard[data-k='1111111111111']").click()
+    page.once("dialog", lambda d: d.accept())
+    page.locator("#mp-del").click()
+    check("多玩家：可以移除玩家，移除後改選剩下的",
+          page.evaluate("()=>Object.keys(players())") == ["9876543210123"]
+          and page.locator("#b50 .b50-name").inner_text() == "ＲＥＮＡＭＥＤ")
+    page.locator("#mp-add").click()
+    check("多玩家：按「＋」進入新增玩家，顯示怎麼新增", "新增玩家" in page.locator("#b50 .b50-empty").inner_text()
+          and page.locator("#b50 .b50-guide[open]").count() == 1)
+    page.locator("#b50 .pcard[data-k='9876543210123']").click()
+    page.wait_for_selector("#b50 .b50-total")
 
     # ---------- 🗾 日版 maimaidx.jp：同一個書籤，改用日版定數、日版新曲 ----------
     def jp_const(title, kind):
@@ -1068,7 +1120,8 @@ export const getDocs = async q => {
       for(const [,s] of S.idx) if(s[4][3]&&!(s[5]&8)&&i<300){sc.push([s[0],s[1],3,97+((i*37)%350)/100,i%9?'':'fc','']);i++}
       return {v:1,at:Date.now(),name:'ME',rating:14000,scores:sc,new:null,
         hist:[[Date.now()-20*864e5,13800],[Date.now(),14000]]}}""")
-    page.evaluate("d=>{localStorage.setItem('maimai:mai',JSON.stringify(d));localStorage.setItem('maimai:maiTab','\"b50\"')}", big)
+    page.evaluate("d=>{localStorage.removeItem('maimai:maiP');localStorage.setItem('maimai:mai',JSON.stringify(d));"
+                  "localStorage.setItem('maimai:maiTab','\"b50\"')}", big)
     page.reload(wait_until="networkidle")
     page.wait_for_selector("#b50 .b50-total")
     total0 = int(page.locator("#b50 .b50-total b").inner_text())
