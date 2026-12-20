@@ -159,6 +159,22 @@ header {
 .popmenu button:focus-visible {
   background: var(--surface2);
 }
+#themebtn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#themebtn::after {
+  content: '';
+  width: 36px;
+  height: 20px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 10px center, white 7px, transparent 8px) var(--muted);
+}
+#themebtn[aria-checked='true']::after {
+  background: radial-gradient(circle at 26px center, var(--bg) 7px, transparent 8px) var(--cyan);
+}
 .eyebrow {
   font-size: 0.8rem;
   letter-spacing: 0.2em;

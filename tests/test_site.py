@@ -353,12 +353,18 @@ with sync_playwright() as p:
 
     bg = lambda: page.evaluate("()=>getComputedStyle(document.body).backgroundColor")
     light = bg()
-    page.locator("#themebtn").click()
+    page.locator("#setbtn").click()
+    theme = page.locator("#setmenu > #themebtn:nth-child(2)")
+    theme.click()
     dark = bg()
     page.reload(wait_until="networkidle")
     check("外觀：預設淺色，可切換深色並記住", light == "rgb(244, 245, 250)" and dark != light and bg() == dark,
           f"{light} → {dark}")
-    page.locator("#themebtn").click()
+    page.locator("#setbtn").click()
+    check("設定：深色模式開關記住狀態", theme.is_checked())
+    theme.click()
+    check("設定：關閉深色模式", not theme.is_checked() and bg() == light)
+    page.keyboard.press("Escape")
     check("外觀：CSS／JS 網址帶版本號（新版上線不會拿到舊檔）",
           page.evaluate("()=>{const a=[...document.querySelectorAll('link[href^=\"style.css\"],script[src^=\"app.js\"]')];"
                         "return a.length===2&&a.every(e=>/\\?v=\\w{8}$/.test(e.href||e.src))}"))
