@@ -663,14 +663,6 @@ select {
   border-top: 1px solid var(--line);
   margin-top: 20px;
 }
-.top {
-  display: block;
-  text-align: center;
-  color: var(--muted);
-  font-size: 0.78rem;
-  padding: 14px;
-  text-decoration: none;
-}
 .site-build {
   display: flex;
   flex-wrap: wrap;
