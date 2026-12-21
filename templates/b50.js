@@ -148,8 +148,8 @@ function goalHTML(r) {
     ok = p.total >= g.target;
   return `<div class="mai-dan-bar goal-bar">
       <label>目標 Rating <input id="goal-t" class="mai-input" type="number" inputmode="numeric" min="${r.total + 1}" step="50" value="${g.target}"></label>
-      <div class="chips">${GOAL_CAPS.map(([t, n]) => `<span class="chip rad" data-gc="${t}" data-on="${g.cap === t ? 1 : 0}">最高推到 ${n}</span>`).join('')}</div>
-      <div class="chips">${GOAL_GAPS.map(x => `<span class="chip rad" data-gg="${x}" data-on="${g.gap === x ? 1 : 0}">${x === 99 ? '差距不限' : `差 ${x}% 以內`}</span>`).join('')}</div>
+      <div class="chips">${GOAL_CAPS.map(([t, n]) => `<button type="button" class="chip rad" data-gc="${t}" data-on="${g.cap === t ? 1 : 0}" aria-pressed="${g.cap === t}">最高推到 ${n}</button>`).join('')}</div>
+      <div class="chips">${GOAL_GAPS.map(x => `<button type="button" class="chip rad" data-gg="${x}" data-on="${g.gap === x ? 1 : 0}" aria-pressed="${g.gap === x}">${x === 99 ? '差距不限' : `差 ${x}% 以內`}</button>`).join('')}</div>
     </div>
     <p class="mf-msg${ok ? '' : ' err'}">${
       ok
@@ -667,8 +667,8 @@ function renderB50(el, S) {
     ${acct.user ? friendHTML() : ''}
     <div class="chips mai-modes">${B50_MODES.map(
       ([m, n]) =>
-        `<span class="chip rad" data-m="${m}" data-on="${m === mode ? 1 : 0}">${n}</span>`,
-    ).join('')}<span class="chip share" id="b50-img">🖼️ 匯出圖片</span></div>
+        `<button type="button" class="chip rad" data-m="${m}" data-on="${m === mode ? 1 : 0}" aria-pressed="${m === mode}">${n}</button>`,
+    ).join('')}<button type="button" class="chip share" id="b50-img">🖼️ 匯出圖片</button></div>
     ${body}
     ${acct.user ? '' : friendHTML()}
     ${guideHTML(false)}

@@ -474,8 +474,12 @@ function filterSheets(S, f) {
   );
 }
 
+const setChip = (el, on) => {
+  el.dataset.on = on ? 1 : 0;
+  el.setAttribute('aria-pressed', !!on);
+};
 const maiChip = (attr, key, v, on, label, cls = '') =>
-  `<span class="chip${cls}" ${attr}="${key}" data-v="${esc(v)}" data-on="${on ? 1 : 0}">${label}</span>`;
+  `<button type="button" class="chip${cls}" ${attr}="${key}" data-v="${esc(v)}" data-on="${on ? 1 : 0}" aria-pressed="${!!on}">${label}</button>`;
 const opt = (v, label, sel) =>
   `<option value="${esc(v)}"${String(sel) === String(v) ? ' selected' : ''}>${esc(label)}</option>`;
 function filterHTML(S, f) {
@@ -515,7 +519,7 @@ function filterHTML(S, f) {
     <div class="mai-frow"><label>其他</label><div class="chips">
       ${maiChip('data-b', 'mine', 1, f.mine, '⭐ 我的清單', ' fav')}
       ${maiChip('data-b', 'deleted', 1, f.deleted, '🗑️ 只看已刪除的歌', ' tgl')}
-      <span class="chip clear" id="mai-reset">✕ 重設篩選</span></div></div>
+      <button type="button" class="chip clear" id="mai-reset">✕ 重設篩選</button></div></div>
   </details>`;
 }
 const SORTS = [
@@ -559,7 +563,7 @@ function renderLibrary(el, S) {
         const a = f[c.dataset.m],
           v = c.dataset.v;
         f[c.dataset.m] = a.includes(v) ? a.filter(x => x !== v) : [...a, v];
-        c.dataset.on = f[c.dataset.m].includes(v) ? 1 : 0;
+        setChip(c, f[c.dataset.m].includes(v));
         save();
       }),
   );
@@ -567,9 +571,7 @@ function renderLibrary(el, S) {
     c =>
       (c.onclick = () => {
         f[c.dataset.r] = c.dataset.v;
-        el.querySelectorAll(`[data-r="${c.dataset.r}"]`).forEach(
-          x => (x.dataset.on = x === c ? 1 : 0),
-        );
+        el.querySelectorAll(`[data-r="${c.dataset.r}"]`).forEach(x => setChip(x, x === c));
         save();
       }),
   );
@@ -577,7 +579,7 @@ function renderLibrary(el, S) {
     c =>
       (c.onclick = () => {
         f[c.dataset.b] = !f[c.dataset.b];
-        c.dataset.on = f[c.dataset.b] ? 1 : 0;
+        setChip(c, f[c.dataset.b]);
         save();
       }),
   );

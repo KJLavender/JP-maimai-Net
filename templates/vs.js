@@ -129,7 +129,7 @@ function vsHTML(r, data, S) {
     }`;
   return `${
     list.length > 1
-      ? `<div class="chips">${list.map((x, j) => `<span class="chip rad" data-vi="${j}" data-on="${j === i ? 1 : 0}">${esc(x.name)}</span>`).join('')}</div>`
+      ? `<div class="chips">${list.map((x, j) => `<button type="button" class="chip rad" data-vi="${j}" data-on="${j === i ? 1 : 0}" aria-pressed="${j === i}">${esc(x.name)}</button>`).join('')}</div>`
       : ''
   }
     <table class="mai-rt vs-t">

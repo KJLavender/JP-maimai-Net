@@ -270,7 +270,7 @@ function openPlan() {
       items
         .map(
           ([v, n]) =>
-            `<span class="chip rad" data-k="${key}" data-v="${v}" data-on="${String(o[key]) === String(v) ? 1 : 0}">${n}</span>`,
+            `<button type="button" class="chip rad" data-k="${key}" data-v="${v}" data-on="${String(o[key]) === String(v) ? 1 : 0}" aria-pressed="${String(o[key]) === String(v)}">${n}</button>`,
         )
         .join('');
     const d = ensureDialog(

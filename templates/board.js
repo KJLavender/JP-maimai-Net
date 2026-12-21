@@ -137,8 +137,8 @@ function boardBodyHTML() {
         ? board.rows.map(boardRowHTML).join('')
         : `<div class="empty">${board.tab === 'all' ? '還沒有人公開進度' : '還沒有好友。把你的好友連結傳給朋友，也請朋友傳給你。'}</div>`;
   return `${me}
-    <div class="chips bd-tabs">${tabs.map(([v, n]) => `<span class="chip rad" data-bt="${v}" data-on="${board.tab === v ? 1 : 0}">${n}</span>`).join('')}
-      ${BOARD_SORTS.map(([v, n]) => `<span class="chip tgl" data-bs="${v}" data-on="${board.sort === v ? 1 : 0}">${n}</span>`).join('')}</div>
+    <div class="chips bd-tabs">${tabs.map(([v, n]) => `<button type="button" class="chip rad" data-bt="${v}" data-on="${board.tab === v ? 1 : 0}" aria-pressed="${board.tab === v}">${n}</button>`).join('')}
+      ${BOARD_SORTS.map(([v, n]) => `<button type="button" class="chip tgl" data-bs="${v}" data-on="${board.sort === v ? 1 : 0}" aria-pressed="${board.sort === v}">${n}</button>`).join('')}</div>
     <div class="bd-list">${list}</div>`;
 }
 const boardHTML = () =>

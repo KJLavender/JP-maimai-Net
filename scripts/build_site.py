@@ -147,10 +147,15 @@ def inline_json(obj):
 HISTORY = os.path.join(paths.DATA, "history.json")
 history = [{"date": h["date"], **{k: {"total": h[k]["total"], "games": h[k]["games"]} for k in ("jp", "tw") if k in h}}
            for h in (json.load(open(HISTORY, encoding="utf-8")) if os.path.exists(HISTORY) else [])]
-config = {"rhythm": rhythm, "others": [[g, cnt[g]] for g in others], "history": history}
+# SEGA 官網連不上的期間（update_data.py 寫的檔）：網站說明資料停在哪天，並收起連到官網的按鈕
+source_down = open(paths.SOURCE_DOWN, encoding="utf-8").read().strip() if os.path.exists(paths.SOURCE_DOWN) else ""
+notice = (f'<p class="srcnote" id="srcnote">⚠️ SEGA 官網的店舖查詢從 {source_down} 起連不上，機廳資料停在 '
+          f'{data_date}，出發前請先確認店家現況。</p>') if source_down else ""
+config = {"rhythm": rhythm, "others": [[g, cnt[g]] for g in others], "history": history, "sourceDown": bool(source_down)}
 html_out = (read_template("index.html")
             .replace("__TOTAL__", str(total))
             .replace("__DATE__", data_date)
+            .replace("__NOTICE__", notice)
             .replace("__CONFIG__", inline_json(config))
             .replace("__DATA__", inline_json(rows)))
 os.makedirs(paths.SITE, exist_ok=True)

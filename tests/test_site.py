@@ -49,7 +49,44 @@ with sync_playwright() as p:
 
     shown, total = count(page)
     check("載入：全部店家都顯示", shown == total and total > 1000, f"{shown}/{total}")
+    n0 = page.locator(".card").count()
+    check("清單：一開始只畫一部分卡片", 0 < n0 < 300, str(n0))
+    # 真的往下捲，後面的卡片要自己補上，直到全部畫完
+    for _ in range(80):
+        if not page.locator("#listmore").count():
+            break
+        page.evaluate("()=>scrollTo(0, document.body.scrollHeight)")
+        page.wait_for_timeout(60)
+    n1 = page.locator(".card").count()
+    check("清單：捲到底會補完全部卡片，沒有重複或漏掉", n1 == total and page.evaluate(
+        "()=>new Set([...document.querySelectorAll('.card .star')].map(b=>b.getAttribute('onclick'))).size") == total,
+        f"{n0} → {n1}/{total}")
+    page.evaluate("()=>render()")
+    check("清單：條件沒變的重畫會保留已畫出的數量", page.locator(".card").count() == total)
+    page.evaluate("()=>scrollTo(0, 0)")
     check("載入：有分縣標題", page.locator(".prefhead").count() > 40, str(page.locator(".prefhead").count()))
+
+    # 官網連不上的提醒（data/source_down.txt 存在時才有）
+    down = page.evaluate("()=>CONFIG.sourceDown")
+    links = page.locator(".card a", has_text="官方詳細")
+    check("官網連不上時有提醒並收起「官方詳細」，平常則相反",
+          page.locator("#srcnote").count() == int(down) and (links.count() == 0) == down, f"sourceDown={down}")
+    page.evaluate("()=>{CONFIG.sourceDown=!CONFIG.sourceDown;render()}")
+    check("官網狀態反過來時，「官方詳細」按鈕也跟著反過來", (links.count() == 0) == (not down))
+    page.evaluate("()=>{CONFIG.sourceDown=!CONFIG.sourceDown;render()}")
+
+    # 只用鍵盤操作篩選
+    kb = page.get_by_role("button", name="CHUNITHM", exact=True)
+    kb.focus()
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(50)
+    n, _ = count(page)
+    check("鍵盤：Enter 可以按篩選按鈕，按完焦點還在同一顆", 0 < n < total and kb.get_attribute("aria-pressed") == "true"
+          and page.evaluate("()=>document.activeElement.textContent") == "CHUNITHM", str(n))
+    page.keyboard.press("Space")
+    page.wait_for_timeout(50)
+    check("鍵盤：再按一次取消篩選", count(page)[0] == total and kb.get_attribute("aria-pressed") == "false")
+    check("鍵盤：搜尋框有標籤", page.get_by_label("搜尋機廳").count() == 1)
 
     # 搜尋（新字體折疊：沖繩 → 沖縄）
     page.fill("#q", "沖繩")
@@ -229,6 +266,7 @@ with sync_playwright() as p:
 
     # 機台資訊（台灣，MGM）
     page.locator("#statusrow select").select_option("台灣")
+    page.evaluate("()=>{while(document.getElementById('listmore'))growList()}")
     mach = page.locator(".card .mach")
     check("機台資訊：台灣店家有機台清單", mach.count() > 20, str(mach.count()))
     if mach.count():

@@ -87,6 +87,8 @@ python scripts/update_data.py --mgm
 
 每週資料更新（`.github/workflows/update-data.yml`）：每週一日本時間 03:00，GitHub Actions 重爬資料並執行 `songs.py`。有變動時，會先跑端對端測試，再對 `main` 開一個 PR，列出新增和移除的機廳，以及遊戲或營業時間的變動。也可以在 Actions 頁面手動觸發。Music Game Map 會擋 GitHub Actions，所以每週的工作沿用 `data/mgm_cache.csv`。要更新台灣中文名和機台資訊，請偶爾在自己的電腦執行 `python scripts/update_data.py --mgm`。掃描失敗時會保留舊的快取。
 
+連不上 SEGA 官網時，會沿用舊的機廳資料，並把日期記在 `data/source_down.txt`。這個檔案存在的期間，網站會說明資料停在哪一天，並收起連到官網的按鈕。下次成功抓到資料後，檔案會自動刪掉。
+
 CI（`.github/workflows/ci.yml`，推送或對 `main`、`test` 開 PR 時執行）：用 Prettier 檢查 `templates/` 的排版、建置網站，再用 Playwright 在 Chromium 裡執行 `tests/test_site.py`。測試會實際操作搜尋、篩選、收藏、定位、路線、地圖、機台資訊、分享連結、制霸紀錄、統計、帳號與同步、營業狀態和手機版面。
 
 自己執行測試：
@@ -145,7 +147,8 @@ Firebase 的網頁設定會跟著頁面一起送出，不是機密。存取權�
 
 ```
 data/         arcades.csv（所有機廳）、mgm_cache.csv（Music Game Map 快取）、songs.json 與 covers/（maimai 歌曲）、
-              history.json（每次更新的機廳數量）、data_date.txt
+              history.json（每次更新的機廳數量）、data_date.txt、
+              source_down.txt（只在官網連不上時才有）
 scripts/      爬蟲與資料處理；paths.py 集中放所有檔案路徑
 templates/    前端原始檔：index.html、style.css、每個功能一支 JS（app、mai、b50、vs、plan、
               conquest、board、stats、account）、bookmarklet.js、sw.js 與離線 App 用的 manifest

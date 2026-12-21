@@ -47,7 +47,7 @@ function renderStats(el) {
     <div class="chips" id="st-games">${[{ k: '', name: '全部機廳' }, ...SERIES]
       .map(
         s =>
-          `<span class="chip stg" data-k="${esc(s.k)}"${statsUI.game === s.k ? ' data-on="1"' : ''}>${s.name}</span>`,
+          `<button type="button" class="chip stg" data-k="${esc(s.k)}"${statsUI.game === s.k ? ' data-on="1"' : ''} aria-pressed="${statsUI.game === s.k}">${s.name}</button>`,
       )
       .join('')}</div>
     <div id="st-bar"></div>
