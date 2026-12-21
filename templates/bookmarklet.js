@@ -81,12 +81,7 @@
         scores.push([title, kind, diff, parseFloat(ach), fc, fs]);
       });
     }
-    if (!scores.length)
-      throw new Error(
-        reg === 'jp'
-          ? '沒有讀到任何成績（日版要有スタンダードコース才看得到成績）'
-          : '沒有讀到任何成績',
-      );
+    if (!scores.length) throw new Error('沒有讀到任何成績');
 
     // 新曲枠以官網「版本」頁最新兩個版本為準；讀不到就交給音GO 用資料集判斷
     let fresh = null;
