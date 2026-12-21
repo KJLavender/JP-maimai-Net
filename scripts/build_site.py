@@ -7,6 +7,7 @@
 # 用法：python scripts/build_site.py
 import paths
 import csv, os, re, json, datetime, hashlib, shutil
+import subprocess
 from collections import Counter
 from urllib.parse import quote
 from tw_brands import brand_zh, MANUAL
@@ -143,6 +144,19 @@ def inline_json(obj):
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
 
+def site_revision():
+    revision = os.environ.get("COMMIT_REF", "")
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        try:
+            revision = subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=paths.ROOT, text=True,
+                stderr=subprocess.DEVNULL,
+            ).strip()
+        except (OSError, subprocess.CalledProcessError):
+            return "未知"
+    return revision[:8]
+
+
 # 統計頁的歷史（只留圖表用得到的：日期、各遊戲店數、總數）
 HISTORY = os.path.join(paths.DATA, "history.json")
 history = [{"date": h["date"], **{k: {"total": h[k]["total"], "games": h[k]["games"]} for k in ("jp", "tw") if k in h}}
@@ -152,7 +166,11 @@ source_down = open(paths.SOURCE_DOWN, encoding="utf-8").read().strip() if os.pat
 notice = (f'<p class="srcnote" id="srcnote">⚠️ SEGA 官網的店舖查詢從 {source_down} 起連不上，機廳資料停在 '
           f'{data_date}，出發前請先確認店家現況。</p>') if source_down else ""
 config = {"rhythm": rhythm, "others": [[g, cnt[g]] for g in others], "history": history, "sourceDown": bool(source_down)}
+build_time = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8)))
 html_out = (read_template("index.html")
+            .replace("__SITE_REVISION__", site_revision())
+            .replace("__BUILD_DATETIME__", build_time.isoformat(timespec="seconds"))
+            .replace("__BUILD_TIME__", build_time.strftime("%Y-%m-%d %H:%M:%S"))
             .replace("__TOTAL__", str(total))
             .replace("__DATE__", data_date)
             .replace("__NOTICE__", notice)

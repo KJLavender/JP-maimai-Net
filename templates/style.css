@@ -671,6 +671,19 @@ select {
   padding: 14px;
   text-decoration: none;
 }
+.site-build {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  padding: 0 10px 8px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.site-build a {
+  color: inherit;
+}
 #routebar {
   display: none;
   position: fixed;
