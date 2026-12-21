@@ -675,6 +675,7 @@ select {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+  align-items: center;
   gap: 4px 12px;
   padding: 0 10px 8px;
   text-align: center;
@@ -682,6 +683,10 @@ select {
   font-size: 0.72rem;
 }
 .site-build a {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
   color: inherit;
 }
 #routebar {
