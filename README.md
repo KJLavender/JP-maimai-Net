@@ -87,6 +87,8 @@ Every script finds its files by itself, so you can run it from any folder.
 
 Weekly data update (`.github/workflows/update-data.yml`): every Monday at 03:00 JST, GitHub Actions re-scrapes the data and runs `songs.py`. If anything changed, it runs the end-to-end tests and opens a pull request against `main` that lists new and removed arcades and game or hours changes. You can also start it by hand from the Actions tab. Music Game Map blocks GitHub Actions, so the weekly job reuses `data/mgm_cache.csv`. Run `python scripts/update_data.py --mgm` on your own computer now and then to refresh Taiwan Chinese names and machine details. If that scan fails, the old cache is kept.
 
+When the SEGA site cannot be reached, the job keeps the old arcade data and records the date in `data/source_down.txt`. While that file exists, the site shows a notice saying how old the data is and hides the links to the SEGA site. The file is removed after the next successful scrape.
+
 CI (`.github/workflows/ci.yml`, on push and pull request to `main` or `test`): checks the formatting of `templates/` with Prettier, builds the site, and runs `tests/test_site.py` in Chromium with Playwright. The tests click through search, filters, favorites, geolocation, routes, the map, machine details, share links, visit tracking, stats, accounts and sync, opening status and the mobile layout.
 
 Run the tests yourself:
@@ -145,7 +147,8 @@ The site also serves `https://maimai-japan-map.netlify.app/data.json` for bots a
 
 ```
 data/         arcades.csv (all arcades), mgm_cache.csv (Music Game Map cache), songs.json and covers/ (maimai songs),
-              history.json (arcade counts per update), data_date.txt
+              history.json (arcade counts per update), data_date.txt,
+              source_down.txt (only while the SEGA site is down)
 scripts/      scrapers and data processing; paths.py holds all file paths
 templates/    front-end sources: index.html, style.css and one JS file per feature (app, mai, b50, vs, plan,
               conquest, board, stats, account), bookmarklet.js, sw.js and manifest for the offline app

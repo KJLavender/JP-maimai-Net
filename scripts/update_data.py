@@ -15,7 +15,7 @@
   python scripts/update_data.py --limit 2  # 只爬前 2 個縣＋台灣，測試用，不寫檔
 """
 import paths
-import argparse, csv, datetime, re, sys, time
+import argparse, csv, datetime, os, re, sys, time
 import requests
 
 import scrape_jp as jp
@@ -166,6 +166,9 @@ def main():
     if not jp.get(s, params={"gm": jp.GM}):
         msg = "ALL.Net 設置店舖檢索連不上（可能在維護），這次跳過機廳資料、沿用舊的"
         log(msg)
+        if not args.limit and not os.path.exists(paths.SOURCE_DOWN):   # 網站看到這個檔就顯示「資料停在哪天」
+            today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).date()
+            open(paths.SOURCE_DOWN, "w", encoding="utf-8").write(today.isoformat() + "\n")
         open(paths.SUMMARY, "w", encoding="utf-8").write(f"## 資料更新\n\n⚠️ {msg}。\n")
         sys.exit(SOURCE_DOWN)
     new_jp = scrape_jp(s, args.limit)
@@ -192,6 +195,8 @@ def main():
 
     jst = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).date()
     open(paths.DATA_DATE, "w", encoding="utf-8").write(jst.isoformat() + "\n")
+    if os.path.exists(paths.SOURCE_DOWN):   # 官網恢復了，網站上的提醒跟著消失
+        os.remove(paths.SOURCE_DOWN)
     import history
     history.record(jst.isoformat())   # 統計頁的歷史快照（data/history.json）
     text, n = summary(old, list(csv.DictReader(open(CSV, encoding="utf-8-sig"))))

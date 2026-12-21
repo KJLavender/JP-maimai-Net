@@ -242,11 +242,14 @@ function toast(m) {
   toast._t = setTimeout(() => t.classList.remove('show'), 2800);
 }
 
+// on 給 null 代表按了就做一件事（定位、清除…），不是開關
 function chip(cls, label, on, onclick) {
-  const el = document.createElement('span');
+  const el = document.createElement('button');
+  el.type = 'button';
   el.className = 'chip ' + cls;
   el.textContent = label;
   if (on) el.dataset.on = '1';
+  if (on !== null) el.setAttribute('aria-pressed', on);
   el.onclick = () => onclick(el);
   return el;
 }
@@ -286,7 +289,7 @@ function renderLocRow() {
   const row = document.getElementById('locrow');
   row.innerHTML = '';
   row.appendChild(
-    chip('loc', '📍 附近', false, () => {
+    chip('loc', '📍 附近', null, () => {
       if (!navigator.geolocation) return toast('此裝置不支援定位');
       toast('定位中…');
       navigator.geolocation.getCurrentPosition(
@@ -349,7 +352,7 @@ function renderStatusRow() {
     render();
   };
   row.appendChild(sel);
-  const clr = chip('clear', '✕ 清除篩選', false, () => {
+  const clr = chip('clear', '✕ 清除篩選', null, () => {
     state.games.clear();
     state.openOnly = state.lateOnly = state.favOnly = false;
     state.pref = '';
@@ -380,7 +383,7 @@ function renderStatusRow() {
         render();
       }),
   );
-  row.appendChild(chip('share', '🗓️ 排行程', false, () => openPlan()));
+  row.appendChild(chip('share', '🗓️ 排行程', null, () => openPlan()));
 }
 function renderAllRows() {
   renderGameRow();
@@ -607,9 +610,11 @@ function card(d) {
       ? `<div class="hours"><span class="clk">🕒</span> ${d.w ? '今日 ' : ''}${esc(today || '公休')}${ref}</div>` +
         (d.w ? `<div class="week">${esc(weekSummary(d.w))}</div>` : '')
       : `<div class="hours clk">🕒 官方未登記營業時間（點「店家資訊」看 Google 地圖）</div>`;
-  const detail = d.d
-    ? `<a class="btn ghost" href="${esc(d.d)}" target="_blank" rel="noopener">官方詳細</a>`
-    : '';
+  // SEGA 官網連不上的期間先收起來，點了也打不開
+  const detail =
+    d.d && !CONFIG.sourceDown
+      ? `<a class="btn ghost" href="${esc(d.d)}" target="_blank" rel="noopener">官方詳細</a>`
+      : '';
   return `<div class="card"><div class="crow"><div class="cname">
    <button class="star" onclick="toggleFav(${d._idx},this)">${star}</button> ${esc(d.z || d.zg || d.n)}${d.z || d.zg ? `<div class="ename">${esc(d.n)}</div>` : ''}</div>${badgeHTML(d)}</div>
   ${hours}${d.g.length ? `<div class="gtags">${gtagsHTML(d.g)}</div>` : ''}
@@ -710,6 +715,52 @@ function renderMap(rs) {
   setTimeout(() => map.invalidateSize(), 60);
 }
 
+/* 清單先畫前面幾十間，快捲到底再接著畫：一千多張卡片一次畫完，舊手機會卡 */
+const LIST_STEP = 40;
+let listCards = [],
+  listShown = 0,
+  listKey = '';
+const listIO = new IntersectionObserver(es => es.some(e => e.isIntersecting) && growList(), {
+  rootMargin: '1500px',
+});
+function growList() {
+  const more = document.getElementById('listmore');
+  if (!more) return;
+  more.insertAdjacentHTML(
+    'beforebegin',
+    listCards
+      .slice(listShown, listShown + LIST_STEP)
+      .map(f => f())
+      .join(''),
+  );
+  listShown += LIST_STEP;
+  // 重新觀察一次：還在畫面附近的話會馬上再補一批
+  listIO.unobserve(more);
+  if (listShown < listCards.length) listIO.observe(more);
+  else more.remove();
+}
+function renderList(el, cards) {
+  // 條件沒變的重畫（取消收藏、同步完…）保留已經畫出來的數量，捲動位置才不會跳掉
+  const key = JSON.stringify([hashOf(), state.favOnly, state.origin, state.radius]);
+  const n = key === listKey ? Math.max(listShown, LIST_STEP) : LIST_STEP;
+  listKey = key;
+  listCards = cards;
+  listShown = n;
+  listIO.disconnect();
+  el.innerHTML = cards
+    .slice(0, n)
+    .map(f => f())
+    .join('');
+  if (n >= cards.length) return;
+  el.insertAdjacentHTML(
+    'beforeend',
+    '<button type="button" id="listmore" class="btn ghost">顯示更多</button>',
+  );
+  const more = document.getElementById('listmore');
+  more.onclick = growList;
+  listIO.observe(more);
+}
+
 function render() {
   // 關掉的分頁（舊分享連結、帳號選單的捷徑…）一律退回清單
   if (!isOn(state.view)) state.view = 'list';
@@ -722,6 +773,8 @@ function render() {
   for (const v of Object.keys(pages))
     document.getElementById(v).style.display = state.view === v ? 'block' : 'none';
   document.getElementById('count').style.display = pages[state.view] ? 'none' : '';
+  const note = document.getElementById('srcnote');
+  if (note) note.hidden = !!pages[state.view];
   if (pages[state.view]) {
     mapEl.style.display = listEl.style.display = 'none';
     pages[state.view](document.getElementById(state.view));
@@ -761,19 +814,42 @@ function render() {
     return;
   }
   if (state.origin) {
-    listEl.innerHTML =
-      `<div class="prefhead">附近機廳（離「${esc(state.origin.label)}」由近到遠）</div>` +
-      rs.map(card).join('');
+    const head = `<div class="prefhead">附近機廳（離「${esc(state.origin.label)}」由近到遠）</div>`;
+    renderList(
+      listEl,
+      rs.map((d, i) => () => (i ? '' : head) + card(d)),
+    );
   } else {
     const byp = {};
     rs.forEach(d => (byp[d.p] = byp[d.p] || []).push(d));
-    let html = '';
-    for (const p in byp)
-      html +=
-        `<div class="prefhead">${esc(p)}（${byp[p].length}）</div>` + byp[p].map(card).join('');
-    listEl.innerHTML = html;
+    const cards = [];
+    for (const p in byp) {
+      const head = `<div class="prefhead">${esc(p)}（${byp[p].length}）</div>`;
+      byp[p].forEach((d, i) => cards.push(() => (i ? '' : head) + card(d)));
+    }
+    renderList(listEl, cards);
   }
 }
+/* 用鍵盤按篩選或分頁按鈕後，整排會重畫、焦點會不見：重畫完把焦點放回同一顆 */
+document.addEventListener(
+  'click',
+  e => {
+    const b = e.detail === 0 && e.target.closest('.chip, #tabs button'),
+      box = b && b.parentElement.closest('[id]');
+    if (!box) return;
+    const id = box.id,
+      text = b.textContent;
+    setTimeout(() => {
+      if (b.isConnected || document.activeElement !== document.body) return;
+      const same = [...document.querySelectorAll(`#${CSS.escape(id)} button`)].find(
+        x => x.textContent === text,
+      );
+      if (same) same.focus({ preventScroll: true });
+    });
+  },
+  true,
+);
+
 if (state.q) document.getElementById('q').value = state.q;
 renderAllRows();
 render();

@@ -280,7 +280,8 @@ header {
   min-width: 0;
 }
 .chip {
-  font-size: 0.84rem;
+  font: 400 0.84rem var(--f);
+  line-height: inherit;
   padding: 6px 13px;
   border-radius: 999px;
   border: 1px solid var(--line);
@@ -289,6 +290,11 @@ header {
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
+}
+.chip:focus-visible,
+.viewtoggle button:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
 }
 .chip[data-on='1'] {
   color: #0d0b1a;
@@ -390,6 +396,22 @@ select {
 }
 .viewtoggle .ti {
   font-size: 1.05rem;
+}
+.srcnote {
+  margin: 14px 0 0;
+  padding: 9px 12px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--amber);
+  border-radius: 10px;
+}
+#listmore {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
 }
 .count {
   font-size: 0.72rem;
