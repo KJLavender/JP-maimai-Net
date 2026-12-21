@@ -247,7 +247,7 @@ function guideHTML(open) {
     <ol>
       <li><b>電腦（Chrome）</b>：把這個按鈕拖到書籤列 → <a class="btn small b50-bm" href="${esc(bookmarkletCode())}">🎵 音GO 更新成績</a><br>
         <b>手機</b>：按 <button class="btn ghost small" id="b50-copy">📋 複製書籤程式碼</button>，隨便新增一個書籤，名稱改「音GO」、網址整個換成剛剛複製的程式碼。</li>
-      <li>打開 maimai DX NET 並登入：<a href="https://maimaidx-eng.com/maimai-mobile/" target="_blank" rel="noopener">國際版</a>／<a href="https://maimaidx.jp/maimai-mobile/" target="_blank" rel="noopener">日版</a>（日版要有スタンダードコース才看得到成績）。</li>
+      <li>打開 maimai DX NET 並登入：<a href="https://maimaidx-eng.com/maimai-mobile/" target="_blank" rel="noopener">國際版</a>／<a href="https://maimaidx.jp/maimai-mobile/" target="_blank" rel="noopener">日版</a>。</li>
       <li>在 maimai DX NET 的頁面上點這個書籤（手機在網址列打「音GO」再點書籤），讀完會自動回到這裡。</li>
     </ol>
     <p class="cq-hint">只會讀你自己的成績；帳號密碼只在官網輸入，不會經過音GO。成績存在這個瀏覽器，登入音GO 後會同步到你的帳號。</p>
