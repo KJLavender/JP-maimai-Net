@@ -663,13 +663,23 @@ select {
   border-top: 1px solid var(--line);
   margin-top: 20px;
 }
-.top {
-  display: block;
+.site-build {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 0 10px 8px;
   text-align: center;
   color: var(--muted);
-  font-size: 0.78rem;
-  padding: 14px;
-  text-decoration: none;
+  font-size: 0.72rem;
+}
+.site-build a {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: inherit;
 }
 #routebar {
   display: none;
