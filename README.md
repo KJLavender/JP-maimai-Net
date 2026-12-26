@@ -75,6 +75,7 @@ This is the one command for a routine update. It scrapes SEGA for Japan and Taiw
 | Script | What it does |
 |---|---|
 | `scripts/songs.py` | Downloads the arcade-songs dataset and slims it into `data/songs.json` (about 740 KB). Saves small cover images to `data/covers/` (about 15 MB, only new ones are downloaded). Both are committed and served by this site, so the maimai page keeps working if the source goes away. If the source is down or returns far fewer songs, the old files are kept. Needs `pip install pykakasi pyyaml` |
+| `scripts/songs_summary.py` | Compares `data/songs.json` before and after an update and writes a summary for the daily song pull request |
 | `scripts/songs_patch.py` | Called by `build_site.py`. Merges songs that arcade-songs does not have yet from `data/songs_patch.json` (edited by hand) into `site/songs.json`. `dx` / `std` list the chart constants from Basic to Re:Master. Once the source has the song, the source wins and the build tells you the patch entry can be removed |
 | `scripts/google_place_ids.py` | Looks up each arcade's Google place ID with the Places API, so store info and navigation open the exact place. Needs `GOOGLE_MAPS_API_KEY` in `.env` (never committed). Only place IDs are stored, following Google's caching rules |
 | `scripts/google_hours.py` | Fills opening hours, including per-weekday hours, from Google Place Details for all Taiwan arcades and for Japanese ones with no official hours. It stays under the daily quota and the 1,000 free calls per month |
@@ -83,9 +84,11 @@ This is the one command for a routine update. It scrapes SEGA for Japan and Taiw
 
 Every script finds its files by itself, so you can run it from any folder.
 
-## Weekly update, tests and deployment
+## Automatic updates, tests and deployment
 
-Weekly data update (`.github/workflows/update-data.yml`): every Monday at 03:00 JST, GitHub Actions re-scrapes the data and runs `songs.py`. If anything changed, it runs the end-to-end tests and opens a pull request against `main` that lists new and removed arcades and game or hours changes. You can also start it by hand from the Actions tab. Music Game Map blocks GitHub Actions, so the weekly job reuses `data/mgm_cache.csv`. Run `python scripts/update_data.py --mgm` on your own computer now and then to refresh Taiwan Chinese names and machine details. If that scan fails, the old cache is kept.
+Daily song update (`.github/workflows/update-songs.yml`): every day at about 06:00 JST, GitHub Actions runs `songs.py`. If any song data changed, it opens a pull request against `main` that lists new songs and changes to chart constants, regions and note counts, and runs CI. Until that pull request is merged, later changes update the same one.
+
+Weekly arcade update (`.github/workflows/update-data.yml`): every Monday at 03:00 JST, GitHub Actions re-scrapes the arcade data. If anything changed, it runs the end-to-end tests and opens a pull request against `main` that lists new and removed arcades and game or hours changes. You can also start either one by hand from the Actions tab. Music Game Map blocks GitHub Actions, so the weekly job reuses `data/mgm_cache.csv`. Run `python scripts/update_data.py --mgm` on your own computer now and then to refresh Taiwan Chinese names and machine details. If that scan fails, the old cache is kept.
 
 When the SEGA site cannot be reached, the job keeps the old arcade data and records the date in `data/source_down.txt`. While that file exists, the site shows a notice saying how old the data is and hides the links to the SEGA site. The file is removed after the next successful scrape.
 

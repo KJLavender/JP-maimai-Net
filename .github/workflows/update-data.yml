@@ -1,6 +1,7 @@
 name: Weekly data update
 
 # 每週一 03:00（日本時間）重爬 SEGA 官網，有變動就開 PR 到 main，摘要寫在 PR 內文
+# 歌曲資料由 update-songs.yml 每天更新，這裡不碰
 on:
   schedule:
     - cron: "0 18 * * 0"
@@ -26,14 +27,14 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
-      - run: pip install requests beautifulsoup4 playwright pykakasi pyyaml
+      - run: pip install requests beautifulsoup4 playwright
 
       - name: Scrape and merge
         env:
           PYTHONIOENCODING: utf-8
         # 不加 --mgm：Music Game Map 擋 GitHub Actions 的 IP，台灣中文名／機台資訊沿用 data/mgm_cache.csv，
         # 要更新請在本機跑 python scripts/update_data.py --mgm
-        # 官網連不上時 update_data.py 回傳 3：只跳過機廳資料，歌曲資料照常更新
+        # 官網連不上時 update_data.py 回傳 3：這週跳過，網站會顯示資料停在哪天
         run: |
           set +e
           python scripts/update_data.py
@@ -45,18 +46,13 @@ jobs:
             exit "$code"
           fi
 
-      - name: Song constants (arcade-songs)
-        env:
-          PYTHONIOENCODING: utf-8
-        run: python scripts/songs.py
-
       - name: Regenerate site/
         run: python scripts/build_site.py
 
       - name: Anything changed?
         id: diff
         run: |
-          if git diff --quiet -- data/arcades.csv data/mgm_cache.csv data/songs.json && [ -z "$(git status --porcelain data/covers data/source_down.txt)" ]; then
+          if git diff --quiet -- data/arcades.csv data/mgm_cache.csv && [ -z "$(git status --porcelain data/source_down.txt)" ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"; echo "資料沒有變動"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"

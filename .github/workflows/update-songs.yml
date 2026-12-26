@@ -1,0 +1,67 @@
+name: Daily song update
+
+# 每天約 06:00（日本時間）抓 arcade-songs，歌曲有變動就開 PR 到 main，摘要寫在 PR 內文
+on:
+  schedule:
+    - cron: "17 21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write # 觸發 ci.yml，讓 PR 有 main 規定要通過的 E2E 檢查
+
+concurrency:
+  group: song-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: pip install requests pykakasi pyyaml
+
+      # 來源連不上或歌曲少了一大截時，songs.py 會沿用舊檔，這裡就當成沒有變動
+      - name: Fetch songs (arcade-songs)
+        run: |
+          python scripts/songs.py
+          python scripts/songs_summary.py
+
+      # 固定用同一個分支：還沒合併的話就更新同一個 PR，不會每天多一個
+      - name: Open or update PR to main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch="data-update/songs"
+          if [ -z "$(git status --porcelain data/songs.json data/covers)" ]; then
+            echo "歌曲資料沒有變動"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add data/songs.json data/covers
+          git commit -q -m "歌曲資料更新 $(date -u +%Y-%m-%d)"
+
+          pr=$(gh pr list --base main --head "$branch" --state open --json number --jq '.[0].number // empty')
+          # 內容跟開著的 PR 一樣就不要重推，免得已經按的 approve 被取消
+          if [ -n "$pr" ] && git fetch -q origin "$branch" && git diff --quiet HEAD FETCH_HEAD; then
+            echo "PR #$pr 已經是最新的"; exit 0
+          fi
+          git push -f origin "$branch"
+          title="歌曲資料更新 $(date -u +%Y-%m-%d)"
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "$title" --body-file data/update_summary.md
+          else
+            gh pr create --base main --head "$branch" --title "$title" --body-file data/update_summary.md
+          fi
+          # GITHUB_TOKEN 開的 PR 不會觸發 CI，main 的必過檢查會一直卡著，所以在這個分支上手動跑一次
+          gh workflow run ci.yml --ref "$branch"
