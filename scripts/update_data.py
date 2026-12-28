@@ -11,7 +11,7 @@
 
 執行:
   python scripts/update_data.py            # 完整更新（約 15–20 分鐘）
-  python scripts/update_data.py --mgm      # 連 Music Game Map 一起更新（多約 3 分鐘）
+  python scripts/update_data.py --mgm      # 連 Music Game Map 一起更新（多約 10 分鐘）
   python scripts/update_data.py --limit 2  # 只爬前 2 個縣＋台灣，測試用，不寫檔
 """
 import paths
@@ -26,9 +26,9 @@ from coords_gsi import GSI, clean as gsi_clean
 
 CSV = paths.ARCADES
 HEAD = ["名稱", "地址", "都道府縣", "營業時間", "遊戲", "郵遞區號", "地圖連結", "詳細連結", "緯度", "經度",
-        "中文名", "google_place_id", "營業時間來源", "週營業時間", "機台", "mgm_id"]
+        "中文名", "google_place_id", "營業時間來源", "週營業時間", "店況", "機台", "mgm_id"]
 # 這些欄位 SEGA 沒有，只能從舊資料帶過來
-CARRY = ["中文名", "google_place_id", "營業時間來源", "週營業時間", "機台", "mgm_id"]
+CARRY = ["中文名", "google_place_id", "營業時間來源", "週營業時間", "店況", "機台", "mgm_id"]
 SID = re.compile(r"sid=(\d+)")
 log = lambda *a: print(*a, flush=True)
 SOURCE_DOWN = 3   # 結束代碼：官網連不上，每週排程會當成「跳過」而不是失敗
@@ -170,6 +170,9 @@ def main():
             today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).date()
             open(paths.SOURCE_DOWN, "w", encoding="utf-8").write(today.isoformat() + "\n")
         open(paths.SUMMARY, "w", encoding="utf-8").write(f"## 資料更新\n\n⚠️ {msg}。\n")
+        if args.mgm and not args.limit:   # Music Game Map 跟 SEGA 無關，台灣中文名／機台資訊照樣更新
+            import mgm_tw as names
+            names.merge_names(names.refresh_cache(requests.Session()))
         sys.exit(SOURCE_DOWN)
     new_jp = scrape_jp(s, args.limit)
     new_tw = scrape_tw(s, args.limit)
@@ -191,7 +194,7 @@ def main():
 
     import mgm_tw as names
     # 台灣中文名／機台資訊（沒加 --mgm 就只用快取；掃描失敗也會退回快取）
-    names.merge_names(names.refresh_cache(requests.Session(), 400) if args.mgm else names.load_cache())
+    names.merge_names(names.refresh_cache(requests.Session()) if args.mgm else names.load_cache())
 
     jst = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).date()
     open(paths.DATA_DATE, "w", encoding="utf-8").write(jst.isoformat() + "\n")

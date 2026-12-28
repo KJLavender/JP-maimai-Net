@@ -1251,6 +1251,19 @@ export const getDocs = async q => {
     t = status_at("2026-10-04T13:30:00Z", {"p": "台灣", "h": "11:00〜21:30",
                                            "w": ["11:00〜22:00"] + ["11:00〜21:30"] * 5 + ["11:00〜22:00"]})  # 台灣 週日 21:30
     check("營業狀態：假日用假日的時間（巨城店週日 22:00 打烊）", t == "還有 30 分打烊", t)
+    t = status_at("2026-10-05T03:00:00Z", {"p": "東京都", "h": "10:00〜22:00", "cl": "perm"})   # 週一 12:00
+    check("營業狀態：Google 標示歇業的不會顯示營業中", t == "已歇業", t)
+    t = status_at("2026-10-05T03:00:00Z", {"p": "東京都", "h": "24時間", "cl": "temp"})
+    check("營業狀態：暫停營業", t == "暫停營業" and not page.evaluate(
+        "()=>isLate({p:'東京都',h:'24時間',cl:'temp'})"), t)
+    c = page.evaluate("()=>{const d={...DATA[0],cl:'perm'};return card(d)}")
+    check("歇業的店：卡片有說明", "Google 地圖標示已歇業" in c and "🕒" not in c)
+    for utc, want in (("2026-12-30T15:30:00Z", "年末年始"), ("2026-12-31T15:30:00Z", "元日"),   # 日本 12/31、1/1 00:30
+                      ("2027-03-21T15:30:00Z", "休日"), ("2026-10-05T03:00:00Z", "")):
+        status_at(utc, {"p": "東京都", "h": ""})
+        note = page.locator("#holnote")
+        check(f"假日提醒：{utc[:10]} → {want or '平常日不顯示'}",
+              (want in note.inner_text()) if want else not note.is_visible(), note.text_content())
     ws = page.evaluate("w=>weekSummary(w)", ["11:00〜22:00"] + ["11:00〜21:30"] * 5 + ["11:00〜22:00"])
     check("營業時間：一週摘要", ws == "一–五 11:00〜21:30・六日 11:00〜22:00", ws)
     ctx.close()
@@ -1279,6 +1292,8 @@ export const getDocs = async q => {
     check("行程：末班車時間到就離開", r["s"] == [["e", 1380, 1410]], str(r))
     r = trip([se], start="23:00", end="00:30")
     check("行程：末班車過半夜也算得對", r["s"] == [["e", 1380, 1440]], str(r))
+    r = trip([{**sb, "cl": "perm"}, sa])
+    check("行程：歇業的店不排，也不算成沒有營業時間", [x[0] for x in r["s"]] == ["a"] and r["u"] == 0, str(r))
     r = trip([sa], start="21:40")
     check("行程：快打烊、待不到 30 分的店不排", r["s"] == [], str(r))
     r = page.evaluate("""([pool])=>{const p=planFixed(pool,{date:'2026-11-02',start:'11:00',end:'23:30',stay:60,

@@ -48,13 +48,14 @@ const todayISO = () => {
 
 /* 某間店在那天（wd）能玩的時段，以當天 0:00 起算的分鐘；前一天營業到凌晨的部分也算進來 */
 function openWindows(d, wd) {
+  if (d.cl) return []; // 歇業或暫停營業
   const of = h => (allDay(h) ? [[0, 1440]] : parseHours(h) || []);
   const out = of(dayHours(d, wd)).map(w => w.slice());
   for (const [s, e] of of(dayHours(d, (wd + 6) % 7)))
     if (e > 1440 && !allDay(dayHours(d, (wd + 6) % 7))) out.push([s - 1440, e - 1440]);
   return out.sort((a, b) => a[0] - b[0]);
 }
-const hasHours = d => !!(d.w || parseHours(d.h));
+const hasHours = d => !!(d.cl || d.w || parseHours(d.h));
 
 /* 排行程：貪婪法，每一步挑「最快能開始玩」的店；時間不夠待滿就待到打烊／末班車（至少 30 分） */
 function planTrip(pool, o) {
@@ -217,6 +218,9 @@ function planResultHTML(o, pool) {
     return `<div class="empty">${clock(p.start)}～${clock(p.end)} 之間沒有排得進去的機廳（可能都公休或還沒開門），換個時間或日期試試。</div>`;
   let html = '',
     prev = o.origin ? o.origin.label : null;
+  const hol = jpHoliday(o.date);
+  if (hol && p.stops.some(x => x.d.p !== '台灣'))
+    html += `<p class="pl-warn">⚠ 這天是日本的${hol}，營業時間可能和平常不同，先看店家公告</p>`;
   html += `<div class="pl-step pl-mark">🕒 ${clock(p.start)} 出發${prev ? `（${esc(prev)}）` : ''}</div>`;
   p.stops.forEach((x, i) => {
     const d = x.d,
