@@ -126,7 +126,7 @@ The Firebase web config ships in the page, so it is not a secret. Access is cont
 
 ## Fetching B50 by friend code
 
-A signed-in user enters their friend code on the maimai page and presses three buttons in order: send friend request, I accepted, update B50. Each press writes a job to Firestore `jobs/{uid}`. The rules allow only queued jobs, at most one per 10 minutes for score fetching and one per minute for friend requests. `otogo_worker.py` from the [maimai-dc-bot](https://github.com/KJLavender/maimai-dc-bot) repo runs on the bot's server, does the job with the bot's maimai DX NET account, and writes the scores to `users/{uid}/mai/b50`. The site then files them under the player with that friend code (`users/{uid}/mai/p_{code}`, one document per player) and deletes `mai/b50`. That repo's README explains how to set it up.
+A signed-in user enters their friend code on the maimai page and presses three buttons in order: send friend request, I accepted, update B50. Each press writes a job to Firestore `jobs/{uid}`. The rules allow only queued jobs, at most one per 10 minutes for score fetching and one per minute for friend requests. [`bot/otogo_worker.py`](bot/README.md) runs on a server of its own, does the job with the bot's maimai DX NET account, and writes the scores to `users/{uid}/mai/b50`. The site then files them under the player with that friend code (`users/{uid}/mai/p_{code}`, one document per player) and deletes `mai/b50`. [`bot/README.md`](bot/README.md) explains how to set it up. The same folder has a Discord bot that draws B50 images.
 
 ## Data API
 
@@ -153,6 +153,7 @@ scripts/      scrapers and data processing; paths.py holds all file paths
 templates/    front-end sources: index.html, style.css and one JS file per feature (app, mai, b50, vs, plan,
               conquest, board, stats, account), bookmarklet.js, sw.js and manifest for the offline app
 tests/        test_site.py, the Playwright end-to-end tests
+bot/          the Discord bot and the worker that fetches scores (runs on a server, not part of the site)
 site/         generated website (not in git)
 firestore.rules   access rules for the database
 ```

@@ -126,7 +126,7 @@ Firebase 的網頁設定會跟著頁面一起送出，不是機密。存取權�
 
 ## 用好友代碼抓 B50
 
-登入的使用者在 maimai 頁面輸入好友代碼，依序按三個按鈕：送出好友申請、我已接受、更新 B50。每次按下去都會在 Firestore 的 `jobs/{uid}` 寫入一筆工作。規則只允許排隊中的工作，抓成績每 10 分鐘最多一次，好友申請每分鐘最多一次。[maimai-dc-bot](https://github.com/KJLavender/maimai-dc-bot) repo 裡的 `otogo_worker.py` 跑在機器人的伺服器上，用機器人的 maimai DX NET 帳號完成工作，再把成績寫到 `users/{uid}/mai/b50`。網站讀到後會把成績歸到那組好友代碼的玩家底下（`users/{uid}/mai/p_{好友代碼}`，每個玩家一份文件），再刪掉 `mai/b50`。設定方式請看那個 repo 的 README。
+登入的使用者在 maimai 頁面輸入好友代碼，依序按三個按鈕：送出好友申請、我已接受、更新 B50。每次按下去都會在 Firestore 的 `jobs/{uid}` 寫入一筆工作。規則只允許排隊中的工作，抓成績每 10 分鐘最多一次，好友申請每分鐘最多一次。[`bot/otogo_worker.py`](bot/README.zh-TW.md) 跑在另外的伺服器上，用機器人的 maimai DX NET 帳號完成工作，再把成績寫到 `users/{uid}/mai/b50`。網站讀到後會把成績歸到那組好友代碼的玩家底下（`users/{uid}/mai/p_{好友代碼}`，每個玩家一份文件），再刪掉 `mai/b50`。設定方式請看 [`bot/README.zh-TW.md`](bot/README.zh-TW.md)。同一個資料夾裡還有會畫 B50 圖的 Discord 機器人。
 
 ## 資料 API
 
@@ -153,6 +153,7 @@ scripts/      爬蟲與資料處理；paths.py 集中放所有檔案路徑
 templates/    前端原始檔：index.html、style.css、每個功能一支 JS（app、mai、b50、vs、plan、
               conquest、board、stats、account）、bookmarklet.js、sw.js 與離線 App 用的 manifest
 tests/        test_site.py，Playwright 端對端測試
+bot/          Discord 機器人和代抓成績的程式（跑在伺服器上，不是網站的一部分）
 site/         產生出來的網站（不進 git）
 firestore.rules   資料庫的存取規則
 ```
