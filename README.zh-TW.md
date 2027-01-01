@@ -75,6 +75,7 @@ python scripts/update_data.py --mgm
 | 腳本 | 做什麼 |
 |---|---|
 | `scripts/songs.py` | 下載 arcade-songs 資料集，瘦身成 `data/songs.json`（約 740 KB），並把小張封面存到 `data/covers/`（約 15 MB，只下載新的）。兩者都會提交，由這個網站自己提供，所以來源消失時 maimai 頁面也能用。來源連不上或歌曲數量明顯變少時，會保留舊檔。需要 `pip install pykakasi pyyaml` |
+| `scripts/songs_summary.py` | 比對更新前後的 `data/songs.json`，寫出變動摘要，給每日歌曲更新的 PR 用 |
 | `scripts/songs_patch.py` | 由 `build_site.py` 呼叫，把 `data/songs_patch.json`（手動維護）裡 arcade-songs 還沒收錄的歌合併進 `site/songs.json`。`dx`／`std` 依序填 Basic 到 Re:Master 的定數。來源收錄後以來源為準，建置時會提醒可以刪掉補丁 |
 | `scripts/google_place_ids.py` | 用 Places API 查每間機廳的 Google place ID，讓「店家資訊」和導航能開到正確的店。需要在 `.env` 設定 `GOOGLE_MAPS_API_KEY`（不要提交）。依 Google 的快取規定，只存 place ID |
 | `scripts/google_hours.py` | 從 Google Place Details 補營業時間（含每天不同的時段），對象是所有台灣機廳，以及日本沒有官方時間的機廳。不會超過每日配額和每月 1,000 次免費額度 |
@@ -83,9 +84,11 @@ python scripts/update_data.py --mgm
 
 每支腳本都會自己找檔案位置，從哪個資料夾執行都可以。
 
-## 每週更新、測試與部署
+## 自動更新、測試與部署
 
-每週資料更新（`.github/workflows/update-data.yml`）：每週一日本時間 03:00，GitHub Actions 重爬資料並執行 `songs.py`。有變動時，會先跑端對端測試，再對 `main` 開一個 PR，列出新增和移除的機廳，以及遊戲或營業時間的變動。也可以在 Actions 頁面手動觸發。Music Game Map 會擋 GitHub Actions，所以每週的工作沿用 `data/mgm_cache.csv`。要更新台灣中文名和機台資訊，請偶爾在自己的電腦執行 `python scripts/update_data.py --mgm`。掃描失敗時會保留舊的快取。
+每日歌曲更新（`.github/workflows/update-songs.yml`）：每天日本時間約 06:00，GitHub Actions 執行 `songs.py`。歌曲有變動時對 `main` 開一個 PR，列出新歌、定數、收錄地區和物量的變動，並執行 CI。PR 還沒合併前，之後的變動會更新同一個 PR。
+
+每週機廳更新（`.github/workflows/update-data.yml`）：每週一日本時間 03:00，GitHub Actions 重爬機廳資料。有變動時，會先跑端對端測試，再對 `main` 開一個 PR，列出新增和移除的機廳，以及遊戲或營業時間的變動。兩個都可以在 Actions 頁面手動觸發。Music Game Map 會擋 GitHub Actions，所以每週的工作沿用 `data/mgm_cache.csv`。要更新台灣中文名和機台資訊，請偶爾在自己的電腦執行 `python scripts/update_data.py --mgm`。掃描失敗時會保留舊的快取。
 
 連不上 SEGA 官網時，會沿用舊的機廳資料，並把日期記在 `data/source_down.txt`。這個檔案存在的期間，網站會說明資料停在哪一天，並收起連到官網的按鈕。下次成功抓到資料後，檔案會自動刪掉。
 

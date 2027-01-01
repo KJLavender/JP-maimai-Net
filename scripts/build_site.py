@@ -188,7 +188,7 @@ for name in STATIC:
     write_text(name, read_template(name))
 SONGS = os.path.join(paths.DATA, "songs.json")   # 🎵 maimai 頁的曲庫（scripts/songs.py 產生）
 if os.path.exists(SONGS):
-    # 來源還沒收錄的歌由 data/songs_patch.json 補上；data/songs.json 保持原樣，每週更新不會蓋掉補丁
+    # 來源還沒收錄的歌由 data/songs_patch.json 補上；data/songs.json 保持原樣，自動更新不會蓋掉補丁
     songs = apply_patch(json.load(open(SONGS, encoding="utf-8")))
     write_text("songs.json", json.dumps(songs, ensure_ascii=False, separators=(",", ":")))
 COVERS = os.path.join(paths.DATA, "covers")      # 封面存在自己這邊，來源關了也還在
