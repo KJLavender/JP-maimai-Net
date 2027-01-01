@@ -70,14 +70,14 @@ pip install requests beautifulsoup4
 python scripts/update_data.py --mgm
 ```
 
-This is the one command for a routine update. It scrapes SEGA for Japan and Taiwan, keeps the columns SEGA does not provide (Google place ID, Chinese name, machine info) from the previous data, fills missing coordinates from GSI Japan, refreshes Music Game Map with `--mgm`, and writes a summary of changes to `data/update_summary.md`. A full run takes about 15 to 20 minutes, plus about 3 minutes for `--mgm`. `--limit 2` is a quick test that scrapes two prefectures and writes nothing.
+This is the one command for a routine update. It scrapes SEGA for Japan and Taiwan, keeps the columns SEGA does not provide (Google place ID, Chinese name, machine info) from the previous data, fills missing coordinates from GSI Japan, refreshes Music Game Map with `--mgm`, and writes a summary of changes to `data/update_summary.md`. A full run takes about 15 to 20 minutes, plus about 10 to 15 minutes for `--mgm`, which goes slowly because Music Game Map limits how fast pages can be read. If that site is unstable, the scan stops, and running it again within two days continues where it left off. `--limit 2` is a quick test that scrapes two prefectures and writes nothing.
 
 | Script | What it does |
 |---|---|
 | `scripts/songs.py` | Downloads the arcade-songs dataset and slims it into `data/songs.json` (about 740 KB). Saves small cover images to `data/covers/` (about 15 MB, only new ones are downloaded). Both are committed and served by this site, so the maimai page keeps working if the source goes away. If the source is down or returns far fewer songs, the old files are kept. Needs `pip install pykakasi pyyaml` |
 | `scripts/songs_patch.py` | Called by `build_site.py`. Merges songs that arcade-songs does not have yet from `data/songs_patch.json` (edited by hand) into `site/songs.json`. `dx` / `std` list the chart constants from Basic to Re:Master. Once the source has the song, the source wins and the build tells you the patch entry can be removed |
 | `scripts/google_place_ids.py` | Looks up each arcade's Google place ID with the Places API, so store info and navigation open the exact place. Needs `GOOGLE_MAPS_API_KEY` in `.env` (never committed). Only place IDs are stored, following Google's caching rules |
-| `scripts/google_hours.py` | Fills opening hours, including per-weekday hours, from Google Place Details for all Taiwan arcades and for Japanese ones with no official hours. It stays under the daily quota and the 1,000 free calls per month |
+| `scripts/google_hours.py` | Fills opening hours, including per-weekday hours, from Google Place Details for all Taiwan arcades and for Japanese ones with no official hours. It stays under the daily quota and the 1,000 free calls per month. With `--status` it only asks Google whether each arcade has closed. That uses a separate free allowance (5,000 calls per month) and takes two days to cover every arcade because of the daily quota |
 | `scripts/history.py` | Records the arcade-count snapshot for the stats page. `--backfill` rebuilds early snapshots from git history |
 | `scripts/mgm_tw.py`, `scrape_*.py`, `coords_*.py` | Called by `update_data.py`. You can also run them alone for debugging (`--test`) |
 
@@ -88,6 +88,10 @@ Every script finds its files by itself, so you can run it from any folder.
 Weekly data update (`.github/workflows/update-data.yml`): every Monday at 03:00 JST, GitHub Actions re-scrapes the data and runs `songs.py`. If anything changed, it runs the end-to-end tests and opens a pull request against `main` that lists new and removed arcades and game or hours changes. You can also start it by hand from the Actions tab. Music Game Map blocks GitHub Actions, so the weekly job reuses `data/mgm_cache.csv`. Run `python scripts/update_data.py --mgm` on your own computer now and then to refresh Taiwan Chinese names and machine details. If that scan fails, the old cache is kept.
 
 When the SEGA site cannot be reached, the job keeps the old arcade data and records the date in `data/source_down.txt`. While that file exists, the site shows a notice saying how old the data is and hides the links to the SEGA site. The file is removed after the next successful scrape.
+
+While SEGA is unreachable you can still refresh part of the data from your own computer: `python scripts/update_data.py --mgm` updates Taiwan machine details, and `python scripts/google_hours.py --status` finds arcades that Google Maps marks as closed. The site labels those arcades instead of removing them, because Google can be wrong. New arcades cannot be found this way.
+
+On Japanese public holidays and from December 29 to January 3, the site warns that hours may differ. The holiday dates are in `data/holidays_jp.json`, copied from the [Cabinet Office list](https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html). It covers 2026 and 2027, so new years have to be added by hand.
 
 CI (`.github/workflows/ci.yml`, on push and pull request to `main` or `test`): checks the formatting of `templates/` with Prettier, builds the site, and runs `tests/test_site.py` in Chromium with Playwright. The tests click through search, filters, favorites, geolocation, routes, the map, machine details, share links, visit tracking, stats, accounts and sync, opening status and the mobile layout.
 
@@ -141,14 +145,14 @@ The site also serves `https://maimai-japan-map.netlify.app/data.json` for bots a
 }]}
 ```
 
-`hours_week` has seven entries, Sunday to Saturday, and is only present when the days differ. The values shown above are an example. The real file has `updated` and `count` set to the current data.
+`closed` (`permanently` or `temporarily`) is only present when Google Maps marks the arcade as closed. `hours_week` has seven entries, Sunday to Saturday, and is only present when the days differ. The values shown above are an example. The real file has `updated` and `count` set to the current data.
 
 ## Folders
 
 ```
 data/         arcades.csv (all arcades), mgm_cache.csv (Music Game Map cache), songs.json and covers/ (maimai songs),
               history.json (arcade counts per update), data_date.txt,
-              source_down.txt (only while the SEGA site is down)
+              holidays_jp.json (Japanese public holidays), source_down.txt (only while the SEGA site is down)
 scripts/      scrapers and data processing; paths.py holds all file paths
 templates/    front-end sources: index.html, style.css and one JS file per feature (app, mai, b50, vs, plan,
               conquest, board, stats, account), bookmarklet.js, sw.js and manifest for the offline app

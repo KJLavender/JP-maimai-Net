@@ -11,6 +11,7 @@ site/
 data/google_usage.json
 data/update_summary.md
 data/scraped_jp.csv
+data/mgm_partial.json
 debug_*.html
 tests/out/
 

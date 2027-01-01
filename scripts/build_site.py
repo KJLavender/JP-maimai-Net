@@ -13,7 +13,9 @@ from urllib.parse import quote
 from tw_brands import brand_zh, MANUAL
 from songs_patch import apply_patch
 
-HEADER_KEYS = ["名稱","地址","都道府縣","營業時間","遊戲","郵遞區號","地圖連結","詳細連結","緯度","經度","中文名","google_place_id","營業時間來源","週營業時間","機台","mgm_id"]
+HEADER_KEYS = ["名稱","地址","都道府縣","營業時間","遊戲","郵遞區號","地圖連結","詳細連結","緯度","經度","中文名","google_place_id","營業時間來源","週營業時間","店況","機台","mgm_id"]
+# Google 的店況 → 網頁用的代號（營業中的不用存）
+CLOSED = {"CLOSED_PERMANENTLY": "perm", "CLOSED_TEMPORARILY": "temp"}
 RHYTHM_ORDER = [
     "maimai でらっくす", "CHUNITHM", "オンゲキ",
     "初音ミク Project DIVA Arcade Future Tone",
@@ -104,6 +106,9 @@ def read_rows():
                 wk = g("週營業時間").split("|")
                 if len(wk) == 7 and len(set(wk)) > 1:   # 一週各天不同才需要（日→六）
                     rec["w"] = wk
+                closed = CLOSED.get(g("店況").partition("|")[0])
+                if closed:
+                    rec["cl"] = closed
                 if g("機台"):
                     rec["m"] = json.loads(g("機台"))
                 if g("mgm_id"):
@@ -165,7 +170,9 @@ history = [{"date": h["date"], **{k: {"total": h[k]["total"], "games": h[k]["gam
 source_down = open(paths.SOURCE_DOWN, encoding="utf-8").read().strip() if os.path.exists(paths.SOURCE_DOWN) else ""
 notice = (f'<p class="srcnote" id="srcnote">⚠️ SEGA 官網的店舖查詢從 {source_down} 起連不上，機廳資料停在 '
           f'{data_date}，出發前請先確認店家現況。</p>') if source_down else ""
-config = {"rhythm": rhythm, "others": [[g, cnt[g]] for g in others], "history": history, "sourceDown": bool(source_down)}
+# 日本國定假日（日期 → 名稱）：網站提醒當天營業時間可能不同
+holidays = json.load(open(paths.HOLIDAYS_JP, encoding="utf-8"))
+config = {"holidays": holidays, "rhythm": rhythm, "others": [[g, cnt[g]] for g in others], "history": history, "sourceDown": bool(source_down)}
 build_time = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8)))
 html_out = (read_template("index.html")
             .replace("__SITE_REVISION__", site_revision())
@@ -212,6 +219,8 @@ def public(r):
          "timezone": "Asia/Taipei" if r["p"] == "台灣" else "Asia/Tokyo", "games": r["g"],
          "lat": r.get("y"), "lng": r.get("x"), "google_place_id": r.get("gp", ""),
          "google_maps_url": r["u"], "official_url": r["d"]}
+    if r.get("cl"):
+        o["closed"] = {"perm": "permanently", "temp": "temporarily"}[r["cl"]]
     if r.get("m"):
         o["machines"] = r["m"]
     return o
@@ -219,7 +228,7 @@ def public(r):
 
 write_text("data.json", json.dumps(
     {"updated": data_date, "count": total,
-     "notes": "hours_week: Sun..Sat. machines: Music Game Map (Taiwan only, player-reported).",
+     "notes": "hours_week: Sun..Sat. closed: permanently / temporarily, per Google Maps (absent if open). machines: Music Game Map (Taiwan only, player-reported).",
      "shops": [public(r) for r in rows]},
     ensure_ascii=False, separators=(",", ":")))
 print(f"→ site/ 產生完成（快取版本 {digest}）")

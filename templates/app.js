@@ -156,16 +156,25 @@ function localNow(off) {
   return { wd: j.getDay(), t: j.getHours() * 60 + j.getMinutes() };
 }
 const tzOff = d => (d.p === '台灣' ? 8 : 9);
+/* 日本國定假日與年末年始（12/29～1/3）：回傳名稱，平常日回傳空字串。iso = YYYY-MM-DD */
+const jpHoliday = iso => {
+  const md = iso.slice(5);
+  return CONFIG.holidays[iso] || (md >= '12-29' || md <= '01-03' ? '年末年始' : '');
+};
+const jpToday = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
 const allDay = s => !!s && /24/.test(s) && /(時間|hour)/.test(s);
 /* 某一天的營業時段：有週營業時間（d.w，日→六）就用當天的，否則每天都是 d.h */
 const dayHours = (d, wd) => (d.w ? d.w[wd] : d.h);
 function isLate(d) {
+  if (d.cl) return false;
   const h = dayHours(d, localNow(tzOff(d)).wd);
   if (allDay(h)) return true;
   const r = parseHours(h);
   return r ? r.some(x => x[1] >= 1440) : false;
 }
 function status(d) {
+  // Google 地圖標示歇業／暫停營業的，不看營業時間
+  if (d.cl) return { s: 'closed', b: { c: 'shut', t: d.cl === 'perm' ? '已歇業' : '暫停營業' } };
   if (!d.w && !parseHours(d.h)) return { s: 'unknown', b: null };
   const { wd, t } = localNow(tzOff(d)),
     today = dayHours(d, wd),
@@ -615,9 +624,12 @@ function card(d) {
     d.d && !CONFIG.sourceDown
       ? `<a class="btn ghost" href="${esc(d.d)}" target="_blank" rel="noopener">官方詳細</a>`
       : '';
+  const closed = d.cl
+    ? `<div class="hours clk">⚠️ Google 地圖標示${d.cl === 'perm' ? '已歇業' : '暫停營業'}，出發前請先確認</div>`
+    : '';
   return `<div class="card"><div class="crow"><div class="cname">
    <button class="star" onclick="toggleFav(${d._idx},this)">${star}</button> ${esc(d.z || d.zg || d.n)}${d.z || d.zg ? `<div class="ename">${esc(d.n)}</div>` : ''}</div>${badgeHTML(d)}</div>
-  ${hours}${d.g.length ? `<div class="gtags">${gtagsHTML(d.g)}</div>` : ''}
+  ${closed || hours}${d.g.length ? `<div class="gtags">${gtagsHTML(d.g)}</div>` : ''}
   ${machHTML(d)}
   <div class="addr">${esc(d.a)}</div>
   <div class="cacts">${routeBtnHTML(d)}${visitedBtnHTML(d)}</div>
@@ -775,6 +787,12 @@ function render() {
   document.getElementById('count').style.display = pages[state.view] ? 'none' : '';
   const note = document.getElementById('srcnote');
   if (note) note.hidden = !!pages[state.view];
+  const hol = jpHoliday(jpToday()),
+    holEl = document.getElementById('holnote');
+  holEl.hidden = !hol || !!pages[state.view];
+  holEl.textContent = hol
+    ? `📅 日本今天是${hol}，營業時間可能和平常不同，出發前請先看店家公告。`
+    : '';
   if (pages[state.view]) {
     mapEl.style.display = listEl.style.display = 'none';
     pages[state.view](document.getElementById(state.view));

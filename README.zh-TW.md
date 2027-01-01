@@ -70,14 +70,14 @@ pip install requests beautifulsoup4
 python scripts/update_data.py --mgm
 ```
 
-日常更新只要這一個指令。它會爬 SEGA 的日本和台灣資料，把 SEGA 沒有的欄位（Google place ID、中文名、機台資訊）從舊資料帶過來，用日本國土地理院補缺的座標，加上 `--mgm` 時重抓 Music Game Map，並把變動摘要寫到 `data/update_summary.md`。完整跑一次約 15 到 20 分鐘，`--mgm` 再多約 3 分鐘。`--limit 2` 是快速測試，只爬兩個縣，不寫檔。
+日常更新只要這一個指令。它會爬 SEGA 的日本和台灣資料，把 SEGA 沒有的欄位（Google place ID、中文名、機台資訊）從舊資料帶過來，用日本國土地理院補缺的座標，加上 `--mgm` 時重抓 Music Game Map，並把變動摘要寫到 `data/update_summary.md`。完整跑一次約 15 到 20 分鐘，`--mgm` 再多約 10 到 15 分鐘（Music Game Map 有限制讀取速度，所以抓得比較慢；網站不穩時會先停下來，兩天內再跑一次會接著抓）。`--limit 2` 是快速測試，只爬兩個縣，不寫檔。
 
 | 腳本 | 做什麼 |
 |---|---|
 | `scripts/songs.py` | 下載 arcade-songs 資料集，瘦身成 `data/songs.json`（約 740 KB），並把小張封面存到 `data/covers/`（約 15 MB，只下載新的）。兩者都會提交，由這個網站自己提供，所以來源消失時 maimai 頁面也能用。來源連不上或歌曲數量明顯變少時，會保留舊檔。需要 `pip install pykakasi pyyaml` |
 | `scripts/songs_patch.py` | 由 `build_site.py` 呼叫，把 `data/songs_patch.json`（手動維護）裡 arcade-songs 還沒收錄的歌合併進 `site/songs.json`。`dx`／`std` 依序填 Basic 到 Re:Master 的定數。來源收錄後以來源為準，建置時會提醒可以刪掉補丁 |
 | `scripts/google_place_ids.py` | 用 Places API 查每間機廳的 Google place ID，讓「店家資訊」和導航能開到正確的店。需要在 `.env` 設定 `GOOGLE_MAPS_API_KEY`（不要提交）。依 Google 的快取規定，只存 place ID |
-| `scripts/google_hours.py` | 從 Google Place Details 補營業時間（含每天不同的時段），對象是所有台灣機廳，以及日本沒有官方時間的機廳。不會超過每日配額和每月 1,000 次免費額度 |
+| `scripts/google_hours.py` | 從 Google Place Details 補營業時間（含每天不同的時段），對象是所有台灣機廳，以及日本沒有官方時間的機廳。不會超過每日配額和每月 1,000 次免費額度。加上 `--status` 就只問 Google 每間店有沒有歇業，用的是另一份免費額度（每月 5,000 次）；因為有每日配額，全部查完要兩天 |
 | `scripts/history.py` | 記錄統計頁用的機廳數量快照。`--backfill` 會從 git 歷史重建早期的快照 |
 | `scripts/mgm_tw.py`、`scrape_*.py`、`coords_*.py` | 由 `update_data.py` 呼叫。除錯時也可以單獨執行（`--test`） |
 
@@ -88,6 +88,10 @@ python scripts/update_data.py --mgm
 每週資料更新（`.github/workflows/update-data.yml`）：每週一日本時間 03:00，GitHub Actions 重爬資料並執行 `songs.py`。有變動時，會先跑端對端測試，再對 `main` 開一個 PR，列出新增和移除的機廳，以及遊戲或營業時間的變動。也可以在 Actions 頁面手動觸發。Music Game Map 會擋 GitHub Actions，所以每週的工作沿用 `data/mgm_cache.csv`。要更新台灣中文名和機台資訊，請偶爾在自己的電腦執行 `python scripts/update_data.py --mgm`。掃描失敗時會保留舊的快取。
 
 連不上 SEGA 官網時，會沿用舊的機廳資料，並把日期記在 `data/source_down.txt`。這個檔案存在的期間，網站會說明資料停在哪一天，並收起連到官網的按鈕。下次成功抓到資料後，檔案會自動刪掉。
+
+SEGA 連不上的期間，還是可以在自己的電腦更新一部分資料：`python scripts/update_data.py --mgm` 更新台灣的機台資訊，`python scripts/google_hours.py --status` 找出 Google 地圖標示歇業的店。網站只會標示這些店，不會直接移除，因為 Google 也可能弄錯。新開的店沒辦法用這個方式找到。
+
+日本國定假日和 12/29 到 1/3，網站會提醒營業時間可能不同。假日日期放在 `data/holidays_jp.json`，取自[內閣府的公告](https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html)。目前有 2026 和 2027 年，之後的年份要手動補。
 
 CI（`.github/workflows/ci.yml`，推送或對 `main`、`test` 開 PR 時執行）：用 Prettier 檢查 `templates/` 的排版、建置網站，再用 Playwright 在 Chromium 裡執行 `tests/test_site.py`。測試會實際操作搜尋、篩選、收藏、定位、路線、地圖、機台資訊、分享連結、制霸紀錄、統計、帳號與同步、營業狀態和手機版面。
 
@@ -141,14 +145,14 @@ Firebase 的網頁設定會跟著頁面一起送出，不是機密。存取權�
 }]}
 ```
 
-`hours_week` 有七筆，從週日到週六，只有各天時間不同時才會出現。上面的值只是範例，實際檔案的 `updated` 和 `count` 是目前資料的值。
+`closed`（`permanently` 或 `temporarily`）只在 Google 地圖標示歇業時才會出現。`hours_week` 有七筆，從週日到週六，只有各天時間不同時才會出現。上面的值只是範例，實際檔案的 `updated` 和 `count` 是目前資料的值。
 
 ## 資料夾
 
 ```
 data/         arcades.csv（所有機廳）、mgm_cache.csv（Music Game Map 快取）、songs.json 與 covers/（maimai 歌曲）、
               history.json（每次更新的機廳數量）、data_date.txt、
-              source_down.txt（只在官網連不上時才有）
+              holidays_jp.json（日本國定假日）、source_down.txt（只在官網連不上時才有）
 scripts/      爬蟲與資料處理；paths.py 集中放所有檔案路徑
 templates/    前端原始檔：index.html、style.css、每個功能一支 JS（app、mai、b50、vs、plan、
               conquest、board、stats、account）、bookmarklet.js、sw.js 與離線 App 用的 manifest
